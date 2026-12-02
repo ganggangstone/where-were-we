@@ -1439,54 +1439,56 @@ class Flows(unittest.TestCase):
  assert(!uiText(':') && !uiText("on ? 'Stop' : 'Start'") && !uiText('() => go()') && uiText('저장') && uiText('Save draft'),'Only screen text names a request');
 ''')
 
-    def test_ai_structure_draws_one_lane_per_code_and_outside_services_apart(self):
+    def test_program_role_comes_from_screen_and_route_files_inside_its_code_folders(self):
         self.check(r'''
- S.branchDetails=null;S.proposal=null;S.view='sys';S.node=null;
- S.system={nodes:[{id:'web::p1',repository:'web',kind:'program',origin:'repo',name:'[web] Screens',what:'Pages people use',uses:['web::x1']},
-  {id:'web::p2',repository:'web',kind:'program',origin:'repo',name:'[web] Server',what:'Answers requests',uses:[]},
-  {id:'api::p1',repository:'api',kind:'program',origin:'repo',name:'[api] Worker',what:'Runs jobs',uses:['web::x1']}],
-  links:[{from:'web::p1',to:'web::p2',label:'Screen requests matched',sure:true,ev:[]},{from:'api::p1',to:'web::p2',label:'Configured API destination',sure:'doc',ev:[]}],
-  externals:[{id:'web::x1',name:'Example AI',what:'Writes text'}],others:[],unknown:[]};
- const m=M();delete m._local;S.projectInfo={...(S.projectInfo||{}),repositories:[{id:'web',name:'web'},{id:'api',name:'api'}]};render();
- const lanes=[...document.querySelectorAll('#sys .lane')];
- assert(lanes.length===3 && lanes.map(l=>l.querySelector('.zone').textContent).join('|')==='web|api|'+tr('외부 서비스')+' 1','One titled lane per code and one for outside services');
- assert([...document.querySelectorAll('#sys .lane .nm')].every(n=>!n.textContent.startsWith('[')),'Cards inside a lane drop the code prefix');
- assert(!document.querySelector('#sys .pill'),'No unexplained chip on the cards');
- assert($('map').querySelector('p.lead[data-ai-system]') && !/해요/.test(main()),'A plain sentence above the picture');
- const count=n=>S.lang==='en'?n+(n>1?' links':' link'):'연결 '+n,cnt=id=>document.querySelector(`#sys [data-node="${id}"] [data-link-count]`)?.textContent;
- assert(!document.querySelector('#sys path.wire, #sys .wn, #sys .wn-label'),'Nothing selected: no lines and no number badges');
- assert(cnt('web::p1')===count(1) && cnt('web::p2')===count(2) && cnt('api::p1')===count(1),'Each linked card shows its link count: '+[cnt('web::p1'),cnt('web::p2')]);
- const rows=()=>[...$('map').querySelectorAll('.sect .row .wn.inline')].map(e=>e.textContent).join(',');
- assert(rows()==='1,2','The full line list stays without a selection');
- document.querySelector('#sys [data-node="api::p1"]').click();
- const ids=()=>[...document.querySelectorAll('#sys .card[data-node]')].map(e=>e.dataset.node).join(',');
- assert(S.node==='api::p1' && ids()==='web::p2,api::p1','Only the selected card and the cards on its lines are shown: '+ids());
- assert(document.querySelectorAll('#sys path.wire').length===1 && document.querySelector('#sys path.wire.set') && !document.querySelector('#sys [data-link-count]'),'Only the selected card\'s line is drawn, the configured one dotted');
- assert([...document.querySelectorAll('#sys .wn')].map(e=>e.textContent).join(',')==='2' && rows()==='2','The list keeps the badge number of the picture');
- assert(document.querySelectorAll('#sys .lane').length===3 && document.querySelector('#sys .lane.ext .nm').textContent==='Example AI','Lanes with shown cards and the external service the card uses remain');
- document.querySelector('#sys [data-node="web::p2"]').click();
- assert(document.querySelectorAll('#sys .lane').length===2 && !document.querySelector('#sys .lane.ext'),'A lane with nothing left is left out, as is an unused external lane');
- document.querySelector('#sys .card.sel').click();
- assert(!S.node && ids()==='web::p1,web::p2,api::p1' && !document.querySelector('#sys path.wire') && rows()==='1,2','Clicking the selected card again restores every card and the full list');
- // Lines follow every size change of the lanes from one observer, whatever re-rendered them (headless Chrome does not run resize callbacks reliably; the real window is checked by hand).
- assert(wireBox===$('sys'),'The drawn lanes box is the one being watched for size changes');
+ const m={screens:[{repository:'web',source_file:'apps/shop/page.tsx'}],backend_routes:[{repository:'web',source_file:'apps/shop/api.py'},{repository:'api',source_file:'srv/items.py'}]};
+ const n=(repository,code)=>({kind:'program',repository,code});
+ assert(programRole(n('web',['apps/shop/']),m)==='screen','Screens in its folder make it a screen program');
+ assert(programRole(n('api',['srv']),m)==='route','Only routes make it a route program');
+ assert(programRole(n('api',['jobs']),m)==='back' && programRole(n('api',[]),m)==='back','Neither makes it a background program');
+ assert(programRole(n('web',['srv']),m)==='back','A folder of the same name in another repository does not count');
+ assert(programRole(n('web',['apps/sh']),m)==='back','A folder prefix must end at a slash');
+ assert(programRole(n('api',['.']),m)==='route','The repository root covers every file of that repository');
 ''')
 
-    def test_one_repository_lane_keeps_a_line_gutter_and_narrow_lanes_scroll_instead_of_squeezing(self):
+    def test_ai_structure_is_a_blueprint_of_role_bands(self):
         self.check(r'''
  S.branchDetails=null;S.proposal=null;S.view='sys';S.node=null;
- S.system={nodes:['a','b','c'].map((k,i)=>({id:'web::'+k,repository:'web',kind:'program',origin:'repo',name:'Program '+k,what:'Does '+k,uses:[]})),
-  links:[{from:'web::a',to:'web::b',label:'calls',sure:true,ev:[]},{from:'web::a',to:'web::c',label:'calls',sure:true,ev:[]}],externals:[],others:[],unknown:[]};
- S.projectInfo={...(S.projectInfo||{}),repositories:[{id:'web',name:'web'}]};S.node='web::a';render();
- const box=$('sys'),lane=box.querySelector('.lane');
- assert(box.scrollWidth<=box.clientWidth,'No sideways scroll inside a single lane: '+box.scrollWidth+'>'+box.clientWidth);
- const right=Math.max(...[...box.querySelectorAll('.wn')].map(n=>n.getBoundingClientRect().right));
- assert(box.querySelectorAll('.wn').length===2 && right<=box.getBoundingClientRect().right && lane.offsetWidth<box.clientWidth/2,'Cards keep a column width and numbers sit in the gutter inside the box');
- assert(getComputedStyle(box.querySelector('.card .nm')).wordBreak==='keep-all','Card titles wrap between words');
- S.system.nodes=S.system.nodes.concat(['api','job','ops','doc','cli','etc'].map(r=>({id:r+'::p',repository:r,kind:'program',origin:'repo',name:'Program '+r,what:'x',uses:[]})));
- S.projectInfo.repositories=S.projectInfo.repositories.concat(['api','job','ops','doc','cli','etc'].map(id=>({id,name:id})));S.node=null;render();
- const cards=[...$('sys').querySelectorAll('.lane')];
- assert(cards.every(l=>l.offsetWidth>=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-node-width'))-1) && $('sys').scrollWidth>$('sys').clientWidth,'Many lanes keep a minimum width and scroll inside the lanes box');
+ const node=(id,kind,name,code=[],uses=[])=>({id,repository:id.split('::')[0],kind,origin:kind==='copy'?'copy':'repo',name,what:'Does '+name,code,uses});
+ S.system={nodes:[node('web::u','user','Shopper'),node('web::p1','program','[web] Screens',['apps/shop'],['web::x1']),node('api::p1','program','[api] Server',['srv']),
+  node('api::p2','program','Worker',['jobs'],['web::x1']),node('api::s','store','Item table'),node('web::c','copy','Shared code')],
+  links:[{from:'web::p1',to:'api::p1',label:'Item request',sure:true,ev:[]},{from:'api::p1',to:'api::p2',label:'Hand off',sure:'doc',ev:[]},{from:'api::p2',to:'api::s',label:'Save',sure:true,ev:[]}],
+  externals:[{id:'web::x1',name:'Example AI',what:'Writes text'}],others:[],unknown:[]};
+ const m=M();delete m._local;m.screens=[...m.screens,{...m.screens[0],path:'web::/shop',repository:'web',source_file:'apps/shop/page.tsx'}];
+ m.backend_routes=[...m.backend_routes,{...m.backend_routes[0],path:'/shop',repository:'api',source_file:'srv/shop.py'}];
+ S.projectInfo={...(S.projectInfo||{}),repositories:[{id:'web',name:'web'},{id:'api',name:'api'}]};render();
+ const bands=()=>[...document.querySelectorAll('#sys > *')].map(e=>e.dataset.band||(e.hasAttribute('data-visibility')?'line':'?')).join(',');
+ assert(bands()==='user,screen,line,route,back,store,copy,external','Bands in blueprint order with the visibility line under screens: '+bands());
+ const inBand=k=>[...document.querySelectorAll(`#sys [data-band="${k}"] [data-node]`)].map(e=>e.dataset.node).join(',');
+ assert(inBand('screen')==='web::p1' && inBand('route')==='api::p1' && inBand('back')==='api::p2' && inBand('store')==='api::s' && inBand('copy')==='web::c' && inBand('user')==='web::u','Each card sits in its role band');
+ assert($('sys').querySelector('[data-visibility]').textContent===(S.lang==='en'?'Not visible to users below this line':'여기부터 사용자에게 보이지 않는다'),'The line says what it means');
+ assert(document.querySelector('[data-band="screen"] .zone').textContent===(S.lang==='en'?'Programs that show screens 1':'화면을 보여 주는 프로그램 1'),'Band title with count');
+ assert(!document.querySelector('#sys svg, #sys path.wire, #sys .wn') && !$('map').querySelector('.legend-sample'),'No wires, badges or line samples without a selection');
+ const count=n=>S.lang==='en'?n+(n>1?' links':' link'):'연결 '+n,cnt=id=>document.querySelector(`#sys [data-node="${id}"] [data-link-count]`)?.textContent;
+ assert(cnt('api::p1')===count(2) && cnt('web::p1')===count(1) && !cnt('web::u'),'Link counts, none on unlinked cards');
+ assert(document.querySelector('#sys [data-node="api::p1"] [data-card-repo]').textContent==='api','With two repositories each card names its repository');
+ assert([...document.querySelectorAll('#sys .nm')].every(n=>!n.textContent.startsWith('[')),'Cards drop the [repository] prefix');
+ const rows=()=>[...$('map').querySelectorAll('.sect .row .wn.inline')].map(e=>e.textContent).join(',');
+ document.querySelector('#sys [data-node="api::p2"]').click();
+ const ids=()=>[...document.querySelectorAll('#sys .card[data-node]')].map(e=>e.dataset.node).join(',');
+ assert(S.node==='api::p2' && ids()==='api::p1,api::p2,api::s' && document.querySelector('[data-band="external"] .nm').textContent==='Example AI','Only the selected card, its neighbours in their own bands, and the externals it uses: '+ids());
+ const linkRows=id=>[...document.querySelectorAll(`#sys [data-node="${id}"] [data-link-row]`)].map(e=>e.textContent.replace(/\s+/g,' ')).join('|');
+ assert(linkRows('api::p1')==='2← Hand off' && linkRows('api::s')==='3→ Save' && !linkRows('api::p2') && !document.querySelector('[data-band="external"] .wn'),'Neighbours carry the numbered link with direction: '+linkRows('api::p1')+' / '+linkRows('api::s'));
+ assert(rows()==='2,3' && !document.querySelector('#sys svg, #sys path.wire'),'The list keeps the same numbers; still no wires');
+ assert(bands()==='route,back,store,external','Empty bands and the visibility line are left out: '+bands());
+ document.querySelector('#sys .card.sel').click();
+ assert(!S.node && ids()==='web::u,web::p1,api::p1,api::p2,api::s,web::c' && rows()==='1,2,3','Clicking the selected card again restores everything');
+ m.repositories=[m.repositories[0]];S.system.nodes=S.system.nodes.filter(n=>n.kind!=='user');S.system.links=S.system.links.filter(l=>l.from!=='web::p1');
+ m.screens=m.screens.filter(x=>x.path!=='web::/shop');render();
+ assert(!document.querySelector('#sys [data-card-repo]'),'One repository: no repository text');
+ assert(!document.querySelector('#sys [data-visibility]') && /^(route|back),/.test(bands()),'No people or screens: no visibility line: '+bands());
+ S.system.nodes=[node('web::u','user','Shopper'),...S.system.nodes];render();
+ assert(bands().startsWith('user,line,'),'No screens: the line sits right under people: '+bands());
 ''')
 
     def test_structure_shows_a_local_picture_before_analysis(self):

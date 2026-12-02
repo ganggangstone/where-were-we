@@ -209,7 +209,7 @@ details .kv { margin:var(--space-3) var(--space-0) var(--space-0); word-break:br
 .zone { color:var(--color-text-secondary); font:var(--font-secondary); font-weight:var(--weight-strong); grid-row:1 }
 .node .s { color:var(--color-text-secondary); font:var(--font-secondary); letter-spacing:var(--tracking-secondary); margin-top:var(--space-2) }
 #wires { position:absolute; inset:var(--space-0); width:100%; height:100%; pointer-events:none; overflow:visible }
-.wire { stroke:var(--color-text-secondary); stroke-width:var(--size-wire) } .wire.copy { stroke-dasharray:var(--space-2) } .wire.dim, .wn.dim, .row.dim { opacity:var(--opacity-dim) } .wire.on { stroke:var(--color-text) }
+.wire { stroke:var(--color-text-secondary); stroke-width:var(--size-wire) } .wire.copy { stroke-dasharray:var(--space-2) } .wire.dim, .wn.dim, .row.dim { opacity:var(--opacity-dim) }
 #wires marker path { fill:var(--color-text-secondary) }
 .wn { position:absolute; transform:translate(-50%, -50%); z-index:2; box-sizing:border-box; min-width:var(--size-badge); padding:0 var(--space-1); height:var(--size-badge); border-radius:var(--radius-pill); background:var(--color-fill-strong); color:var(--color-text-on-strong); font:var(--font-secondary); font-weight:var(--weight-strong); text-align:center; line-height:var(--size-badge) }
 .wn.inline { position:static; transform:none; flex:none }
@@ -245,9 +245,10 @@ details.list-panel > summary { margin:var(--space-0); color:var(--color-text); f
 .lead { font:var(--font-heading); color:var(--color-text); margin:var(--space-0) var(--space-0) var(--space-4) }
 .wire.set { stroke-dasharray:var(--space-1) var(--space-2) } .legend-sample.set { border-top-style:dotted }
 /* Every lane is a card column of bounded width followed by a line gutter (the column gap, and the right padding after the last lane), so one lane never spreads its cards over the gutter. Lanes that cannot fit scroll sideways inside this box. */
-.lanes { position:relative; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(var(--size-node), calc(var(--size-node) * 2)); justify-content:start; gap:var(--space-8) calc(var(--space-8) * 1.5); align-items:start; overflow:auto; padding:var(--space-1) calc(var(--space-8) * 1.5) var(--space-1) var(--space-1) }
-.lane { min-width:var(--space-0); display:flex; flex-direction:column; gap:var(--space-3); padding:var(--space-3); border:var(--border-hairline); border-radius:var(--radius-card); background:var(--color-bg-group) } .lane .zone { margin:var(--space-0) }
-.lane .card { min-width:var(--space-0); padding:var(--space-3) } .lane .card .nm { word-break:keep-all; overflow-wrap:anywhere } .lane .card .s.one { margin-top:var(--space-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.bands { display:flex; flex-direction:column; gap:var(--space-3) } .band { display:flex; flex-direction:column; gap:var(--space-2); padding:var(--space-3); border:var(--border-hairline); border-radius:var(--radius-card); background:var(--color-bg-group) } .band .zone { margin:var(--space-0) }
+.band-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, calc(var(--size-node) * 0.9)), 1fr)); gap:var(--space-2) } .band .card { min-width:var(--space-0); padding:var(--space-3) } .band .card .nm { word-break:keep-all; overflow-wrap:anywhere } .band .card .s.one { margin-top:var(--space-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.link-row { display:flex; align-items:center; gap:var(--space-1); margin-top:var(--space-1); min-width:var(--space-0) } .link-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.seen-line { display:flex; align-items:center; gap:var(--space-2); color:var(--color-text-secondary); font:var(--font-secondary) } .seen-line::before, .seen-line::after { content:""; flex:1; border-top:var(--border-hairline) } .seen-line span { flex:none }
 .graph { position:relative; flex:none } .graph .card { position:absolute; width:var(--size-node); margin:var(--space-0); z-index:1 }
 .prompt { white-space:pre-wrap; word-break:break-all; background:var(--color-bg-group); border:var(--border-hairline); border-radius:var(--radius-card); padding:var(--space-4); margin-top:var(--space-4); user-select:text }
 
