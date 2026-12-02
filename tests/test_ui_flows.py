@@ -1296,7 +1296,7 @@ class Flows(unittest.TestCase):
         self.check(r'''
  const links=[{from:'api::worker',to:'web::repository',label:'Configured API destination',sure:'doc',ev:[]},{from:'web::repository',to:'api::worker',label:'Configured API destination',sure:'code',ev:[{file:'x',line:1}]}];
  S.branchDetails.dev.system={...S.system,nodes:[...S.system.nodes,{id:'web::repository',name:'[Web screens] Web screens',kind:'repository',origin:'repo',what:'Repository · 3 screens',uses:[],ev:[],unknown:[]},{id:'web::copy',name:'Copy',kind:'program',what:'Repository · 9 screens',uses:[],ev:[],unknown:[]}],links};
- S.view='sys';render();
+ S.view='sys';S.sysLinesOpen=true;render();
  const text=main();
  if(S.lang==='ko'){assert(!text.includes('Repository · 3 screens') && text.includes('저장소 · 화면 3개'),'The generated code box is described in Korean');
   assert(text.includes('Configured API destination') && text.includes('요청을 보냄') && text.includes('연결 설정에서 지정'),'Only the generated connection label is translated and says it comes from the connection settings');}
@@ -1467,7 +1467,7 @@ class Flows(unittest.TestCase):
  const inBand=k=>[...document.querySelectorAll(`#sys [data-band="${k}"] [data-node]`)].map(e=>e.dataset.node).join(',');
  assert(inBand('screen')==='web::p1' && inBand('route')==='api::p1' && inBand('back')==='api::p2' && inBand('store')==='api::s' && inBand('copy')==='web::c' && inBand('user')==='web::u','Each card sits in its role band');
  assert($('sys').querySelector('[data-visibility]').textContent===(S.lang==='en'?'Not visible to users below this line':'여기부터 사용자에게 보이지 않는다'),'The line says what it means');
- assert(document.querySelector('[data-band="screen"] .zone').textContent===(S.lang==='en'?'Programs that show screens 1':'화면을 보여 주는 프로그램 1'),'Band title with count');
+ const z=document.querySelector('[data-band="screen"] .zone');assert(z.textContent===(S.lang==='en'?'Programs that show screens 1':'화면을 보여 주는 프로그램 1')+z.querySelector('.band-names').textContent,'Band title with count');
  assert(!document.querySelector('#sys svg, #sys path.wire, #sys .wn') && !$('map').querySelector('.legend-sample'),'No wires, badges or line samples without a selection');
  const count=n=>S.lang==='en'?n+(n>1?' links':' link'):'연결 '+n,cnt=id=>document.querySelector(`#sys [data-node="${id}"] [data-link-count]`)?.textContent;
  assert(cnt('api::p1')===count(2) && cnt('web::p1')===count(1) && !cnt('web::u'),'Link counts, none on unlinked cards');
@@ -1489,6 +1489,43 @@ class Flows(unittest.TestCase):
  assert(!document.querySelector('#sys [data-visibility]') && /^(route|back),/.test(bands()),'No people or screens: no visibility line: '+bands());
  S.system.nodes=[node('web::u','user','Shopper'),...S.system.nodes];render();
  assert(bands().startsWith('user,line,'),'No screens: the line sits right under people: '+bands());
+''')
+
+    def test_blueprint_bands_and_line_list_fold_and_keep_the_choice(self):
+        self.check(r'''
+ S.branchDetails=null;S.proposal=null;S.view='sys';S.node=null;S.bandOpen={};S.sysLinesOpen=false;
+ const make=total=>{const nodes=Array.from({length:total-1},(_,i)=>({id:'api::p'+i,repository:'api',kind:i<3?'user':i<6?'store':'program',origin:'repo',name:'Zeta part '+i,what:'Does '+i,code:['jobs/'+i],uses:i===6?['api::x']:[]}));
+  S.system={nodes,links:[{from:'api::p6',to:'api::p7',label:'Hand off',sure:true,ev:[]},{from:'api::p0',to:'api::p6',label:'Ask',sure:true,ev:[]}],externals:[{id:'api::x',name:'Example AI',what:'x'}],others:[],unknown:[]};};
+ const m=M();delete m._local;S.projectInfo={...(S.projectInfo||{}),repositories:[{id:'api',name:'api'}]};
+ const open=k=>document.querySelector(`#sys [data-band="${k}"]`).open,bands=()=>[...document.querySelectorAll('#sys > *')].map(e=>e.dataset.band||'line').join(',');
+ const names=k=>{const e=document.querySelector(`#sys [data-band="${k}"] .band-names`);return getComputedStyle(e).display==='none'?'':e.textContent;};
+ make(20);render();
+ assert(['user','back','store','external'].every(open),'At the threshold (20 cards) every band starts open');
+ assert(FOLD_OVER===20 && names('user')==='','Open bands show no name line');
+ make(21);render();
+ assert(['user','back','store','external'].every(k=>!open(k)),'Above the threshold every band starts folded');
+ assert(names('user')==='Zeta part 0, Zeta part 1, Zeta part 2' && names('external')==='Example AI','A folded band names its cards on one line');
+ const sum=getComputedStyle(document.querySelector('#sys [data-band="back"] > summary'));assert(sum.whiteSpace==='nowrap' && sum.textOverflow==='ellipsis','The name line is cut to one line');
+ assert(bands()==='user,line,back,store,external','The visibility line stays between the same bands when folded: '+bands());
+ const lines=$('sysLines');assert(lines && lines.tagName==='DETAILS' && !lines.open && lines.querySelector('summary').textContent===(S.lang==='en'?'Links: 2':'선 2개'),'The line list starts folded under its heading');
+ document.querySelector('#sys [data-band="back"] > summary').click();lines.querySelector('summary').click();await wait();
+ assert(S.bandOpen.back===true && S.sysLinesOpen===true,'Opening by hand is remembered');
+ render();await wait();
+ assert(open('back') && !open('user') && $('sysLines').open,'The choice survives a re-render');
+ // Search and app control reach a card inside a folded band: selecting it opens its band.
+ $('q').value='Zeta part 7';$('q').dispatchEvent(new Event('input'));$('q').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await wait();
+ assert(S.node==='api::p7' && open('back') && document.querySelector('#sys .card.sel'),'Search opens the card in its band');
+ S.node=null;render();
+ const t=(await applyAppCommand({action:'targets',arguments:{}})).output.targets.find(t=>t.kind==='program' && t.key==='api::p0');
+ assert(t,'A control target exists for the folded card');{const r=await applyAppCommand({action:'select',arguments:{project:S.project,repository:S.repository||'',branch:S.branch,target:t.id,revision:(await controlState()).revision}});await wait();
+  assert(S.node==='api::p0' && open('user') && document.querySelector('#sys [data-node="api::p0"]').offsetHeight>0,'App control selects a card inside a folded band and shows it');}
+ S.node=null;render();
+ document.querySelector('#sys [data-node]')||0;S.node='api::p6';render();await wait();
+ assert(['user','back','external'].every(open) && $('sysLines').open && S.bandOpen.user===undefined && S.bandOpen.back===true,'Selecting opens the related bands without changing the stored choice');
+ document.querySelector('#sys .card.sel').click();await wait();
+ assert(!S.node && !open('user') && open('back') && !open('store') && $('sysLines').open,'Deselecting returns each band to the stored choice or the default');
+ $('sysLines').querySelector('summary').click();await wait();render();
+ assert(!$('sysLines').open && S.sysLinesOpen===false,'Folding the list again is remembered');
 ''')
 
     def test_structure_shows_a_local_picture_before_analysis(self):
