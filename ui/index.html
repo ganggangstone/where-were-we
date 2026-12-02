@@ -1843,18 +1843,22 @@ function bindStructureIndex() {
 // 칸 제목이 저장소 이름이므로 상자 이름 앞의 [저장소 이름]은 뗀다.
 const plainName = (n) => String(n.name).replace(/^\[[^\]]+\]\s*/, '');
 // AI 구성 그림: 저장소마다 칸 하나, 칸 안에 짧은 상자. 외부 서비스는 마지막 칸에 따로 둔다. 긴 설명은 옆 칸(sysInspector)에 있다.
-function lanesView(y, near) {
+// 연결 수: 아무것도 고르지 않았을 때 선 대신 상자마다 적는다.
+const linkCount = (c) => c ? `<div class="s" data-link-count>${S.lang === 'en' ? `${c} link${c > 1 ? 's' : ''}` : `연결 ${c}`}</div>` : '';
+function lanesView(y, near, counts) {
   const order = [...new Set([...(S.projectInfo?.repositories || []).map(r => r.id), ...y.nodes.map(n => n.repository || '')])];
   const card = (n) => { const o = ORIGIN[n.origin], lock = (n.unknown || []).some(u => u.needs === 'ops');
-    return `<div class="card node ${n.kind} ${n.id === S.node ? 'sel' : ''} ${S.node && !near.has(n.id) && n.id !== S.node ? 'dim' : ''}" data-node="${esc(n.id)}" data-w="${esc(n.id)}"><div class="nm">${esc(plainName(n))}${lock ? ' 🔒' : ''}</div><div class="s one">${esc(n.what)}</div>${o && n.origin !== 'repo' && n.kind !== 'store' ? `<div class="meta"><span class="pill ${o[1]}">${tr(o[0])}</span></div>` : ''}</div>`; };
-  const count = order.filter(id => y.nodes.some(n => (n.repository || '') === id)).length + (y.externals.length ? 1 : 0);
+    return `<div class="card node ${n.kind} ${n.id === S.node ? 'sel' : ''} ${S.node && !near.has(n.id) && n.id !== S.node ? 'dim' : ''}" data-node="${esc(n.id)}" data-w="${esc(n.id)}"><div class="nm">${esc(plainName(n))}${lock ? ' 🔒' : ''}</div><div class="s one">${esc(n.what)}</div>${S.node ? '' : linkCount(counts[n.id])}${o && n.origin !== 'repo' && n.kind !== 'store' ? `<div class="meta"><span class="pill ${o[1]}">${tr(o[0])}</span></div>` : ''}</div>`; };
+  // 상자를 고르면 그 상자와 선으로 이어진 상자, 그 상자가 쓰는 외부 서비스만 남긴다. 빈 칸은 칸째 뺀다.
+  const nodes = S.node ? y.nodes.filter(n => near.has(n.id)) : y.nodes, sel = y.nodes.find(n => n.id === S.node);
+  const externals = S.node ? y.externals.filter(x => (sel?.uses || []).includes(x.id)) : y.externals;
   let h = `<div class="sysrow"><div class="lanes" id="sys">${WIRES}`;
-  for (const id of order) { const ns = y.nodes.filter(n => (n.repository || '') === id); if (!ns.length) continue;
+  for (const id of order) { const ns = nodes.filter(n => (n.repository || '') === id); if (!ns.length) continue;
     h += `<section class="lane"><h4 class="zone">${esc(id ? connectionDisplayName(id) : S.project || '')}</h4>${ns.map(card).join('')}</section>`; }
   // 외부 서비스 칸은 가장 긴 코드 칸만큼만 상자로 보이고, 나머지는 이름만 한 줄로 적는다(창 아래로 넘치지 않게).
-  const most = Math.max(4, ...order.map(id => y.nodes.filter(n => (n.repository || '') === id).length)), rest = y.externals.slice(most);
-  if (y.externals.length) h += `<section class="lane ext"><h4 class="zone">${tr('외부 서비스')} ${y.externals.length}</h4>${y.externals.slice(0, most).map(x => { const users = y.nodes.filter(n => (n.uses || []).includes(x.id));
-    return `<div class="card node external ${S.node && !users.some(n => n.id === S.node) ? 'dim' : ''}"><div class="nm">${esc(x.name)}</div><div class="s one">${ui`쓰는 곳: `}${users.map(n => esc(plainName(n))).join(', ') || tr('없음')}</div></div>`; }).join('')}${rest.length ? `<p class="s">${S.lang === 'en' ? `${rest.length} more: ` : `외 ${rest.length}개: `}${rest.map(x => esc(x.name)).join(', ')}</p>` : ''}</section>`;
+  const most = Math.max(4, ...order.map(id => nodes.filter(n => (n.repository || '') === id).length)), rest = externals.slice(most);
+  if (externals.length) h += `<section class="lane ext"><h4 class="zone">${tr('외부 서비스')} ${externals.length}</h4>${externals.slice(0, most).map(x => { const users = y.nodes.filter(n => (n.uses || []).includes(x.id));
+    return `<div class="card node external"><div class="nm">${esc(x.name)}</div><div class="s one">${ui`쓰는 곳: `}${users.map(n => esc(plainName(n))).join(', ') || tr('없음')}</div></div>`; }).join('')}${rest.length ? `<p class="s">${S.lang === 'en' ? `${rest.length} more: ` : `외 ${rest.length}개: `}${rest.map(x => esc(x.name)).join(', ')}</p>` : ''}</section>`;
   return h + '</div></div>';
 }
 function sysView(m) {
@@ -1864,7 +1868,9 @@ function sysView(m) {
     return `<div class="ctl">${proposalSwitch()}</div>`;
   }
   if (!y) return ui`<div class="hint">아직 서비스 전체 그림이 없다.</div>`; const stale = y.checked && m.commit && !m.commit.startsWith(y.checked);
-  const LINKS = sysLinks(y); const near = new Set(LINKS.filter(l => l.from === S.node || l.to === S.node).flatMap(l => [l.from, l.to]));
+  if (S.node && !y.nodes.some(n => n.id === S.node)) S.node = null; // 그림에 없는 상자를 고른 채로 두면 상자가 모두 숨는다
+  const LINKS = sysLinks(y); const near = new Set([S.node, ...LINKS.filter(l => l.from === S.node || l.to === S.node).flatMap(l => [l.from, l.to])]);
+  const counts = {}; for (const l of LINKS) for (const id of new Set([l.from, l.to])) counts[id] = (counts[id] || 0) + 1;
   // 범례에는 이 그림에 실제로 나온 표시만 둔다.
   const locked = y.nodes.some(n => (n.unknown || []).some(u => u.needs === 'ops'));
   const samples = [LINKS.some(l => l.style !== 'copy' && !setLink(l)) ? ['calls', local ? '코드에서 찾은 연결' : '코드가 부름'] : null, LINKS.some(setLink) ? ['set', '연결 설정에서 지정'] : null, LINKS.some(l => l.style === 'copy') ? ['shared', '같은 파일을 다른 버전으로 씀'] : null].filter(Boolean);
@@ -1874,15 +1880,18 @@ function sysView(m) {
     ${samples.length ? lineLegend(samples) : ''}${locked ? `<span class="s">🔒 ${tr(NEED.ops)}</span>` : ''}
     ${proposalSwitch()}<span class="spacer"></span>${stale ? tr('<span class="pill warn">이 그림은 이전 코드로 만들었다.</span>') : ''}</div>`;
   // 선이 없는 로컬 그림은 상자를 창 폭에 맞춰 줄지어 놓는다.
-  if (!local) h += lanesView(y, near);
+  if (!local) h += lanesView(y, near, counts);
   else {
-    h += !LINKS.length ? '<div class="sysrow"><div class="flat" id="sys">' : `<div class="sysrow"><div class="graph" id="sys">${WIRES}`;
-    for (const n of y.nodes) h += `<div class="card node ${n.kind} ${n.id === S.node ? 'sel' : ''} ${S.node && !near.has(n.id) && n.id !== S.node ? 'dim' : ''}" data-node="${esc(n.id)}" data-w="${esc(n.id)}"><div class="nm">${esc(n.name)}</div>
-      <div class="s">${esc(n.what)}</div>${n.members ? `<div class="s" data-kind-members>${esc(n.members)}</div>` : ''}</div>`;
+    // 고른 상자가 없으면 선 없이 상자를 줄지어 놓는다.
+    h += !LINKS.length || !S.node ? '<div class="sysrow"><div class="flat" id="sys">' : `<div class="sysrow"><div class="graph" id="sys">${WIRES}`;
+    for (const n of y.nodes) if (!S.node || near.has(n.id)) h += `<div class="card node ${n.kind} ${n.id === S.node ? 'sel' : ''}" data-node="${esc(n.id)}" data-w="${esc(n.id)}"><div class="nm">${esc(n.name)}</div>
+      <div class="s">${esc(n.what)}</div>${S.node ? '' : linkCount(counts[n.id])}${n.members ? `<div class="s" data-kind-members>${esc(n.members)}</div>` : ''}</div>`;
     h += '</div></div>'; if (!LINKS.length) return h;
   }
-  h += ui`<div class="sect"><h4>선 ${LINKS.length}개</h4><div class="group">` + LINKS.map((l, i) => { const a = y.nodes.find(n => n.id === l.from), b = y.nodes.find(n => n.id === l.to);
-    return `<div class="row ${S.node && l.from !== S.node && l.to !== S.node ? 'dim' : ''}"><span class="wn inline">${i + 1}</span><div class="grow"><div class="tw"><b class="strong">${esc(a.name)} → ${esc(b.name)}</b> ${esc(linkLabel(l))}</div></div>${setLink(l) ? `<span class="pill">${tr('연결 설정에서 지정')}</span>` : l.sure === 'doc' ? tr('<span class="pill">문서로만 확인</span>') : l.sure === 'calc' ? tr('<span class="pill">사본 비교로 계산</span>') : ''}${l.ev?.[0]?.origin === 'cited' ? `<span class="pill">${tr('관련 코드')}</span>` : ''}${evHtml(m, l.ev)}</div>`; }).join('') + '</div></div>';
+  // 고른 상자가 있으면 그 상자의 선만 그림의 번호 그대로 적는다.
+  const listed = LINKS.map((l, i) => [l, i]).filter(([l]) => !S.node || l.from === S.node || l.to === S.node);
+  h += ui`<div class="sect"><h4>선 ${listed.length}개</h4><div class="group">` + listed.map(([l, i]) => { const a = y.nodes.find(n => n.id === l.from), b = y.nodes.find(n => n.id === l.to);
+    return `<div class="row"><span class="wn inline">${i + 1}</span><div class="grow"><div class="tw"><b class="strong">${esc(a.name)} → ${esc(b.name)}</b> ${esc(linkLabel(l))}</div></div>${setLink(l) ? `<span class="pill">${tr('연결 설정에서 지정')}</span>` : l.sure === 'doc' ? tr('<span class="pill">문서로만 확인</span>') : l.sure === 'calc' ? tr('<span class="pill">사본 비교로 계산</span>') : ''}${l.ev?.[0]?.origin === 'cited' ? `<span class="pill">${tr('관련 코드')}</span>` : ''}${evHtml(m, l.ev)}</div>`; }).join('') + '</div></div>';
   if (local) return h;
   h += ui`<div class="sect"><h4>지도 밖의 코드가 맡은 일</h4><div class="group">` + y.others.map(o => `<div class="row"><div class="grow"><div class="tw"><b class="strong">${esc(o.name)}</b> ${esc(o.what)}</div></div>${evHtml(m, o.ev)}</div>`).join('') + (y.others.length ? '' : tr('<div class="row"><div class="grow empty">없음</div></div>')) + `</div></div>`;
   return h;
@@ -2011,8 +2020,11 @@ function drawLanes(box, svg, links, rect) {
       const g1 = x1 + dir * off, g2 = x2 - dir * off, y = bottom + gap / 2 + 28 * (bus++);
       add(`M${x1} ${ay} H${g1} V${y} H${g2} V${by} H${x2}`, l); if (l.n) tag(l, (g1 + g2) / 2, y, true); continue; }
     add(`M${x1} ${ay} L${x2} ${by}`, l);
-    if (l.n) { const tx = x1 + dir * pad; tag(l, tx, ay + (by - ay) * (tx - x1) / (x2 - x1), true); } }
+    if (l.n) { const k = side['s' + ay + dir] = (side['s' + ay + dir] || 0) + 1, tx = x1 + dir * pad * (k % 2 ? 1 : 0.55); /* 한 상자에서 나란히 나가는 선은 번호를 번갈아 앞뒤에 둔다 */ tag(l, tx, ay + (by - ay) * (tx - x1) / (x2 - x1), true); } }
   box.style.paddingBottom = bus ? `calc(${gap}px + ${28 * bus}px)` : '';
+  // 번호끼리 겹치면 뒤의 번호를 겹치지 않는 자리까지 아래로 내린다. ponytail: 번호 수의 제곱만큼 비교한다(고른 상자의 선만 그리므로 수십 개).
+  const placed = [];
+  for (const t of box.querySelectorAll('.wn, .wn-label')) { for (let i = 0; i < 20 && placed.some(p => Math.abs(p.offsetLeft - t.offsetLeft) < (p.offsetWidth + t.offsetWidth) / 2 && Math.abs(p.offsetTop - t.offsetTop) < (p.offsetHeight + t.offsetHeight) / 2); i++) t.style.top = t.offsetTop + t.offsetHeight / 2 + 'px'; placed.push(t); }
 }
 // 상자 자리를 dagre 로 잡는다(왼쪽에서 오른쪽, 선이 상자를 피해 꺾인다). 상자 크기는 그린 뒤에 잰다.
 function drawGraph(box, svg, links) {
@@ -2420,7 +2432,7 @@ function render() {
   });
   if($('detailLists'))$('detailLists').ontoggle=e=>{S.listsOpen=e.target.open;};
   if($('changeDetailLists'))$('changeDetailLists').ontoggle=e=>{S.listsOpen=e.target.open;};
-  if (sys && shownSystem(m)) { S._wires = sysLinks(shownSystem(m)).map((l, i) => ({ ...l, n: i + 1, dim: !!S.node && l.from !== S.node && l.to !== S.node, on: !!S.node && (l.from === S.node || l.to === S.node) })); drawWires(); document.querySelectorAll('.card[data-node], .row[data-node]').forEach(el => el.onclick = () => { selectProgram(el.dataset.node); });
+  if (sys && shownSystem(m)) { S._wires = sysLinks(shownSystem(m)).map((l, i) => ({ ...l, n: i + 1, on: true })).filter(l => S.node && (l.from === S.node || l.to === S.node)); drawWires(); document.querySelector('#sys .card.sel')?.scrollIntoView({ block: 'nearest' }); document.querySelectorAll('.card[data-node], .row[data-node]').forEach(el => el.onclick = () => { selectProgram(el.dataset.node); });
     if ($('toMap')) $('toMap').onclick = () => { S.view = 'map'; render(); } }
   const pick=p=>selectScreen(p,view==='focus');
   document.querySelectorAll('[data-scr]').forEach(el => el.onclick = () => pick(el.dataset.scr));

@@ -1453,7 +1453,21 @@ class Flows(unittest.TestCase):
  assert([...document.querySelectorAll('#sys .lane .nm')].every(n=>!n.textContent.startsWith('[')),'Cards inside a lane drop the code prefix');
  assert(!document.querySelector('#sys .pill'),'No unexplained chip on the cards');
  assert($('map').querySelector('p.lead[data-ai-system]') && !/해요/.test(main()),'A plain sentence above the picture');
- assert(document.querySelectorAll('#sys path.wire').length===2 && document.querySelector('#sys path.wire.set'),'Both lines are drawn, the configured one dotted');
+ const count=n=>S.lang==='en'?n+(n>1?' links':' link'):'연결 '+n,cnt=id=>document.querySelector(`#sys [data-node="${id}"] [data-link-count]`)?.textContent;
+ assert(!document.querySelector('#sys path.wire, #sys .wn, #sys .wn-label'),'Nothing selected: no lines and no number badges');
+ assert(cnt('web::p1')===count(1) && cnt('web::p2')===count(2) && cnt('api::p1')===count(1),'Each linked card shows its link count: '+[cnt('web::p1'),cnt('web::p2')]);
+ const rows=()=>[...$('map').querySelectorAll('.sect .row .wn.inline')].map(e=>e.textContent).join(',');
+ assert(rows()==='1,2','The full line list stays without a selection');
+ document.querySelector('#sys [data-node="api::p1"]').click();
+ const ids=()=>[...document.querySelectorAll('#sys .card[data-node]')].map(e=>e.dataset.node).join(',');
+ assert(S.node==='api::p1' && ids()==='web::p2,api::p1','Only the selected card and the cards on its lines are shown: '+ids());
+ assert(document.querySelectorAll('#sys path.wire').length===1 && document.querySelector('#sys path.wire.set') && !document.querySelector('#sys [data-link-count]'),'Only the selected card\'s line is drawn, the configured one dotted');
+ assert([...document.querySelectorAll('#sys .wn')].map(e=>e.textContent).join(',')==='2' && rows()==='2','The list keeps the badge number of the picture');
+ assert(document.querySelectorAll('#sys .lane').length===3 && document.querySelector('#sys .lane.ext .nm').textContent==='Example AI','Lanes with shown cards and the external service the card uses remain');
+ document.querySelector('#sys [data-node="web::p2"]').click();
+ assert(document.querySelectorAll('#sys .lane').length===2 && !document.querySelector('#sys .lane.ext'),'A lane with nothing left is left out, as is an unused external lane');
+ document.querySelector('#sys .card.sel').click();
+ assert(!S.node && ids()==='web::p1,web::p2,api::p1' && !document.querySelector('#sys path.wire') && rows()==='1,2','Clicking the selected card again restores every card and the full list');
  // Lines follow every size change of the lanes from one observer, whatever re-rendered them (headless Chrome does not run resize callbacks reliably; the real window is checked by hand).
  assert(wireBox===$('sys'),'The drawn lanes box is the one being watched for size changes');
 ''')
@@ -1463,14 +1477,14 @@ class Flows(unittest.TestCase):
  S.branchDetails=null;S.proposal=null;S.view='sys';S.node=null;
  S.system={nodes:['a','b','c'].map((k,i)=>({id:'web::'+k,repository:'web',kind:'program',origin:'repo',name:'Program '+k,what:'Does '+k,uses:[]})),
   links:[{from:'web::a',to:'web::b',label:'calls',sure:true,ev:[]},{from:'web::a',to:'web::c',label:'calls',sure:true,ev:[]}],externals:[],others:[],unknown:[]};
- S.projectInfo={...(S.projectInfo||{}),repositories:[{id:'web',name:'web'}]};render();
+ S.projectInfo={...(S.projectInfo||{}),repositories:[{id:'web',name:'web'}]};S.node='web::a';render();
  const box=$('sys'),lane=box.querySelector('.lane');
  assert(box.scrollWidth<=box.clientWidth,'No sideways scroll inside a single lane: '+box.scrollWidth+'>'+box.clientWidth);
  const right=Math.max(...[...box.querySelectorAll('.wn')].map(n=>n.getBoundingClientRect().right));
- assert(right<=box.getBoundingClientRect().right && lane.offsetWidth<box.clientWidth/2,'Cards keep a column width and numbers sit in the gutter inside the box');
+ assert(box.querySelectorAll('.wn').length===2 && right<=box.getBoundingClientRect().right && lane.offsetWidth<box.clientWidth/2,'Cards keep a column width and numbers sit in the gutter inside the box');
  assert(getComputedStyle(box.querySelector('.card .nm')).wordBreak==='keep-all','Card titles wrap between words');
  S.system.nodes=S.system.nodes.concat(['api','job','ops','doc','cli','etc'].map(r=>({id:r+'::p',repository:r,kind:'program',origin:'repo',name:'Program '+r,what:'x',uses:[]})));
- S.projectInfo.repositories=S.projectInfo.repositories.concat(['api','job','ops','doc','cli','etc'].map(id=>({id,name:id})));render();
+ S.projectInfo.repositories=S.projectInfo.repositories.concat(['api','job','ops','doc','cli','etc'].map(id=>({id,name:id})));S.node=null;render();
  const cards=[...$('sys').querySelectorAll('.lane')];
  assert(cards.every(l=>l.offsetWidth>=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-node-width'))-1) && $('sys').scrollWidth>$('sys').clientWidth,'Many lanes keep a minimum width and scroll inside the lanes box');
 ''')
@@ -1495,6 +1509,7 @@ class Flows(unittest.TestCase):
  // A line from the connection settings without a matching request in code says so in plain words.
  S.system.links=[{from:'web::repository',to:'api::repository',label:'Configured API destination',sure:'doc',ev:[]}];m=M();delete m._local;m.cross_repository_connections=[];render();
  assert(main().includes(tr('요청을 보냄')) && main().includes(tr('연결 설정에서 지정')) && !main().includes(tr('문서로만 확인')),'A configured line names where it comes from');
+ S.node='web';render();
  assert(document.querySelector('#sys path.wire.set') && $('map').querySelector('.legend-sample.set'),'Configured lines are drawn and listed apart from lines found in code');
  // One code: one card per kind of file in plain words, import lines between kinds.
  S.system={...S.system,nodes:[S.system.nodes[0]],links:[]};m=M();delete m._local;m.repositories=[{id:'web',path:'/fictional/web'}];m.cross_repository_connections=[];

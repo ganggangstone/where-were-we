@@ -211,7 +211,7 @@ details .kv { margin:var(--space-3) var(--space-0) var(--space-0); word-break:br
 #wires { position:absolute; inset:var(--space-0); width:100%; height:100%; pointer-events:none; overflow:visible }
 .wire { stroke:var(--color-text-secondary); stroke-width:var(--size-wire) } .wire.copy { stroke-dasharray:var(--space-2) } .wire.dim, .wn.dim, .row.dim { opacity:var(--opacity-dim) } .wire.on { stroke:var(--color-text) }
 #wires marker path { fill:var(--color-text-secondary) }
-.wn { position:absolute; transform:translate(-50%, -50%); z-index:2; width:var(--size-badge); height:var(--size-badge); border-radius:var(--radius-pill); background:var(--color-fill-strong); color:var(--color-text-on-strong); font:var(--font-secondary); font-weight:var(--weight-strong); text-align:center; line-height:var(--size-badge) }
+.wn { position:absolute; transform:translate(-50%, -50%); z-index:2; box-sizing:border-box; min-width:var(--size-badge); padding:0 var(--space-1); height:var(--size-badge); border-radius:var(--radius-pill); background:var(--color-fill-strong); color:var(--color-text-on-strong); font:var(--font-secondary); font-weight:var(--weight-strong); text-align:center; line-height:var(--size-badge) }
 .wn.inline { position:static; transform:none; flex:none }
 .wn-label { position:absolute; transform:translate(-50%, -50%); z-index:2; display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2) var(--space-1) var(--space-1); border-radius:var(--radius-pill); background:var(--color-bg-window); color:var(--color-text-secondary); font:var(--font-secondary); letter-spacing:var(--tracking-secondary); white-space:nowrap }
 .wn-label.dim { opacity:var(--opacity-dim) }
