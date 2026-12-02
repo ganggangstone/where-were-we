@@ -158,33 +158,24 @@ Report bugs or suggest improvements in [Issues](https://github.com/ganggangstone
 
 The [license](LICENSE) permits personal use, internal business use, and free redistribution under its conditions. Paid products and external paid services are restricted. This is a custom source-available license; third-party components retain their own licenses.
 
-**v0.11.0 release notes**
+**v0.12.0 release notes**
 
 <!-- release-notes:start -->
 ### 한국어
 
-- **분석하기** 하나로 어떤 저장소든 지도를 만듭니다. 시작 전에 AI 호출 횟수를 보여 주고, 답이 올 때마다 저장하며, 다시 누르면 빠졌거나 바뀐 부분만 다시 합니다. 단위별 자세한 설명은 요청할 때만 만듭니다.
-- **구조**는 저장소마다 한 칸, 외부 서비스는 마지막 칸으로 그립니다. 프로그램 사이 선은 코드의 import나 요청 줄이 보여 줄 때만 그립니다.
-- **하는 일**에서 기능 묶음·화면 지도·데이터를 그림과 한 줄 설명으로 먼저 보여 줍니다.
-- **이 동작의 과정 알아보기**는 단계를 화면·서버·데이터·외부 서비스 칸에 나눠 보여 줍니다. 화면 단계는 그 화면의 코드에서 쓰고, 단계마다 근거 코드 줄을 붙입니다.
-- **바뀐 것**은 변경마다 제목과 한 줄 설명을 담은 카드로 보여 줍니다.
-- 앱의 문구를 저장소·서버 요청·서버 경로·외부 서비스 같은 용어로 맞추고 더 쉽게 고쳤습니다.
-- 이전 버전에서 저장한 AI 설명은 다음 **분석하기**에서 다시 만듭니다. 이때 연결한 AI의 사용량이 듭니다.
-- 저장소 하나로 만든 이전 프로젝트는 처음 열 때 자동으로 옮깁니다. 이전 파일은 따로 보관합니다.
+- **구조**의 AI 서비스 그림을 역할별 가로 띠로 다시 그립니다. 위에서부터 사람, 화면을 보여 주는 프로그램, 서버 요청을 받는 프로그램, 뒤에서 도는 프로그램, 저장 공간, 사본으로 끼워 쓴 코드, 외부 서비스 순서입니다. 화면 띠 아래에 사용자에게 보이지 않는 부분이 시작되는 선을 긋습니다.
+- 상자 사이에 선을 긋지 않고, 상자마다 연결 수를 적습니다.
+- 상자를 고르면 그 상자와 이어진 상자, 그 상자가 쓰는 외부 서비스만 남기고, 이어진 상자마다 번호와 방향(→, ←)이 붙은 연결 줄을 보여 줍니다.
+- 띠와 선 목록을 접을 수 있습니다. 상자가 20개를 넘으면 띠를 모두 접은 채로 시작하고, 접힌 띠는 제목 옆에 상자 이름을 한 줄로 적습니다. 접고 편 상태는 같은 프로젝트·저장소를 보는 동안 유지하며, 상자를 고르면 띠를 모두 엽니다.
 - 앱은 Apple 개발자 서명·공증을 받지 않았습니다. macOS가 첫 실행을 막으면 README의 설치 안내를 참고하세요.
 
 ### English
 
-- **Analyze** is now the one action that maps any repository. It shows the number of AI calls before it starts, saves each answer as it arrives, and on the next press redoes only what is missing or changed. Detailed explanations of single units are made only when you ask.
-- **Structure** draws one lane per repository and a last lane for external services. Lines between programs appear only where import or request lines in the code show them.
-- **What it does** opens features, the screen map and data with a picture and a one-line explanation.
-- **Explain this action step by step** places the steps in Screens, Server, Data and External services lanes. Screen steps are written from that screen's own code, and every step cites its code line.
-- **Changes** shows each change as a card with a title and one line.
-- App wording now uses consistent terms such as repository, server request, server route and external service, and is simpler throughout.
-- AI explanations saved by earlier versions are made again on the next **Analyze**, which uses your connected AI's quota.
-- Projects made with one repository in earlier versions are moved automatically the first time you open them. The old files are kept aside.
+- The AI service picture in **Structure** is now drawn as horizontal bands by role. From the top: people, programs that show screens, programs that take server requests, programs that run in the background, storage, copied code and external services. A line under the screen band marks where the parts users cannot see begin.
+- Cards are no longer joined by wires. Each card shows its link count.
+- Selecting a card keeps only the cards linked to it and the external services it uses, and each linked card shows numbered link rows with a direction (→, ←).
+- The bands and the list of lines fold. With more than 20 cards, every band starts folded and a folded band lists its card names on one line after the title. Folded and open states are kept while you stay on the same project and repository, and selecting a card opens every band.
 - The app is not signed with an Apple Developer ID or notarized. If macOS blocks the first launch, see the install section of the README.
 <!-- release-notes:end -->
-
 
 [All releases](https://github.com/ganggangstone/where-were-we/releases) · [Configuration and implementation](docs/MULTI_REPO_SPEC.md)
