@@ -42,6 +42,7 @@ SIMPLE_RESOURCE_PACK_SIZE = 8
 MAX_TASKS = 100
 MAX_SECONDS = 3600
 TASK_SECONDS = 600
+REFRESH_WAIT_SECONDS = 900  # how long a changes analysis waits for a refresh or update already running
 
 class RunError(ValueError):
     def __init__(self, code, message):
@@ -1971,6 +1972,33 @@ def _save(task,request,result):
     if task['task']=='briefing': return briefing.record(**args)
     return ai_extract.task_record(**args)
 
+# A refresh fixes these briefing preconditions (briefing.request); a running refresh or update only needs waiting out (project.locked).
+REFRESHABLE = ('Code version changed','Collect again using','Collect this project again')
+BUSY = 'This project is already being updated'
+
+def _ready_briefing(run_id, cancelled, refresh=None, wait=None):
+    """Before a changes analysis: wait out a running refresh, refresh at most once when the collected code is behind,
+    then pin the run to the evidence that exists now. Anything still blocked fails in the task loop with its reason."""
+    refresh=refresh or store.refresh_project;wait=wait or time.sleep
+    refreshed=False;until=time.monotonic()+REFRESH_WAIT_SECONDS
+    while True:
+        if cancelled(): raise Cancelled()
+        with locked():value=read(run_id)
+        plan=_plan(value)
+        reason=next((str(t.get('reason','')) for t in plan['blocked'] if t['task']=='briefing'),'')
+        step='wait_refresh' if reason.startswith(BUSY) and time.monotonic()<until else 'refresh' if reason.startswith(REFRESHABLE) and not refreshed else None
+        if step is None:break
+        with locked():
+            value=read(run_id);value.update(current_task=step);write(value)
+        if step=='wait_refresh':wait(2)
+        else:refresh(value['project'],value['repository']);refreshed=True
+    with locked():
+        value=read(run_id)
+        value.update(pins=plan['pins'],tasks=plan['tasks'],blocked=plan['blocked'],current_task=None)
+        calls=sum(len(_briefing_groups(briefing.context(value['project'],t['repository'],value['branch']))[0]) for t in plan['tasks'])
+        value['announced']={**dict.fromkeys(CALL_KINDS,0),'briefing':calls,'total':calls}
+        write(value)
+
 def run(run_id, executor=None):
     """Synchronous worker entry; executor(prompt, cancelled=callable, timeout=seconds) is injectable."""
     with (root()/(run_id+'.worker.lock')).open('a') as worker_lock:
@@ -1996,6 +2024,7 @@ def run(run_id, executor=None):
             if (value.get('intent') or {}).get('task')=='full':
                 (_explain_unit if value['intent'].get('only') else _run_full)(run_id,executor,cancelled)
                 return _complete(run_id)
+            if (value.get('intent') or {}).get('task')=='briefing': _ready_briefing(run_id,cancelled)
             resource_run=(value.get('intent') or {}).get('task')=='resources'
             task_limit=len(value['tasks'])+1 if resource_run else MAX_TASKS
             deadline=started+(max(MAX_SECONDS,task_limit*TASK_SECONDS) if resource_run else MAX_SECONDS)

@@ -687,6 +687,32 @@ else:
         self.assertIn('missing',calls[1]);self.assertIn('Every collected PR must be covered',done['error']['message'])
         self.assertIn(':pr:',done['error']['message'])
 
+    def briefing_blocked_until_refresh(self,reason,refreshes_needed):
+        # The first plans are blocked like briefing.request is; the fake refresh (never a real collection) clears it.
+        refreshed=[];real=briefing.check_heads
+        def heads(ctx,branch):
+            if len(refreshed)<refreshes_needed:raise ValueError(reason)
+            return real(ctx,branch)
+        calls=[]
+        def executor(prompt,**kwargs):calls.append(prompt);return self.briefing_reply(prompt)
+        with patch.object(briefing,'check_heads',heads),patch.object(analysis_run.store,'refresh_project',lambda *a:refreshed.append(a)),\
+             patch.object(analysis_run.time,'sleep',lambda s:refreshed.append('waited') if reason.startswith(analysis_run.BUSY) else None):
+            value=self.briefing_prs(2);done=analysis_run.run(value['id'],executor)
+        return done,refreshed,calls
+
+    def test_changed_code_is_refreshed_once_then_the_briefing_runs(self):
+        done,refreshed,calls=self.briefing_blocked_until_refresh('Code version changed; collect again before requesting a briefing',1)
+        self.assertEqual(done['state'],'completed',done.get('error'));self.assertEqual(refreshed,[('demo','')]);self.assertEqual(len(calls),1)
+
+    def test_a_running_refresh_is_waited_out_then_the_briefing_runs(self):
+        done,refreshed,calls=self.briefing_blocked_until_refresh('This project is already being updated; try again after it finishes',2)
+        self.assertEqual(done['state'],'completed',done.get('error'));self.assertEqual(refreshed,['waited','waited']);self.assertEqual(len(calls),1)
+
+    def test_code_still_behind_after_one_refresh_fails_with_the_reason(self):
+        done,refreshed,calls=self.briefing_blocked_until_refresh('Code version changed; collect again before requesting a briefing',9)
+        self.assertEqual(done['state'],'failed');self.assertEqual(len(refreshed),1);self.assertFalse(calls)
+        self.assertIn('Code version changed',done['error']['message'])
+
     def test_briefing_many_prs_split_into_at_most_four_calls_and_older_prs_left_out_plainly(self):
         calls=[]
         def executor(prompt,**kwargs):calls.append(self.packet(prompt));return self.briefing_reply(prompt)
