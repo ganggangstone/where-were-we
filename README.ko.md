@@ -158,22 +158,22 @@ open -a TextEdit ~/.where-were-we/.app-update.log
 
 [라이선스](LICENSE)는 조건에 따라 개인·회사 내부 사용과 무료 재배포를 허용하며, 유료 제품·외부 유료 서비스를 제한합니다. 별도의 소스 공개 라이선스이며, 제삼자 구성 요소에는 각각의 라이선스가 적용됩니다.
 
-**v0.12.0 릴리즈 노트**
+**v0.12.1 릴리즈 노트**
 
 ### 한국어
 
-- **구조**의 AI 서비스 그림을 역할별 가로 띠로 다시 그립니다. 위에서부터 사람, 화면을 보여 주는 프로그램, 서버 요청을 받는 프로그램, 뒤에서 도는 프로그램, 저장 공간, 사본으로 끼워 쓴 코드, 외부 서비스 순서입니다. 화면 띠 아래에 사용자에게 보이지 않는 부분이 시작되는 선을 긋습니다.
-- 상자 사이에 선을 긋지 않고, 상자마다 연결 수를 적습니다.
-- 상자를 고르면 그 상자와 이어진 상자, 그 상자가 쓰는 외부 서비스만 남기고, 이어진 상자마다 번호와 방향(→, ←)이 붙은 연결 줄을 보여 줍니다.
-- 띠와 선 목록을 접을 수 있습니다. 상자가 20개를 넘으면 띠를 모두 접은 채로 시작하고, 접힌 띠는 제목 옆에 상자 이름을 한 줄로 적습니다. 접고 편 상태는 같은 프로젝트·저장소를 보는 동안 유지하며, 상자를 고르면 띠를 모두 엽니다.
+- 요청·새로고침·설정·업데이트가 실패하면 「오류 내용」을 가리키지 않고 실패 이유를 메시지에 바로 적습니다.
+- 새로고침이 도는 중에 변경 설명을 시작하면 새로고침이 끝날 때까지 기다립니다. 마지막 새로고침 뒤에 코드가 바뀌었으면 한 번 새로고침한 뒤 이어서 진행합니다.
+- 분석을 시작할 수 없으면 분석 패널에 그 이유를 적습니다.
+- **변경 설명 만들기**와 자세한 분석 버튼(동작 과정, 프로그램이 하는 일, 서버 경로 개요, 묶음 설명)은 한 번 누르면 지난번 실패한 실행을 보여 주지 않고 새 실행을 시작합니다. 할 일이 없는 실행은 **최신 결과**로 표시합니다.
 - 앱은 Apple 개발자 서명·공증을 받지 않았습니다. macOS가 첫 실행을 막으면 README의 설치 안내를 참고하세요.
 
 ### English
 
-- The AI service picture in **Structure** is now drawn as horizontal bands by role. From the top: people, programs that show screens, programs that take server requests, programs that run in the background, storage, copied code and external services. A line under the screen band marks where the parts users cannot see begin.
-- Cards are no longer joined by wires. Each card shows its link count.
-- Selecting a card keeps only the cards linked to it and the external services it uses, and each linked card shows numbered link rows with a direction (→, ←).
-- The bands and the list of lines fold. With more than 20 cards, every band starts folded and a folded band lists its card names on one line after the title. Folded and open states are kept while you stay on the same project and repository, and selecting a card opens every band.
+- When a request, refresh, settings change or update fails, the message now states the reason instead of pointing to the error details.
+- Starting a changes explanation while a refresh is running waits for the refresh to finish. If the code changed since the last refresh, the app refreshes once and then continues.
+- When an analysis cannot start, the analysis panel names the reason.
+- **Explain changes** and the detail analysis buttons (action steps, program jobs, server route overview, batch explanations) start a new run on one press instead of showing the previous failed run. A run with nothing to do shows **Up to date**.
 - The app is not signed with an Apple Developer ID or notarized. If macOS blocks the first launch, see the install section of the README.
 
 [전체 릴리즈](https://github.com/ganggangstone/where-were-we/releases) · [설정과 구현 상세](docs/MULTI_REPO_SPEC.md)
