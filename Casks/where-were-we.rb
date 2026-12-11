@@ -1,6 +1,6 @@
 cask "where-were-we" do
-  version "0.12.0"
-  sha256 "90f4f4d6c64c85c2ff73a004d30056b8dd1b2023734a5693aff1612ffa1f64a6"
+  version "0.12.1"
+  sha256 "14a3e7a7ab233ff8e79555b065b39ca2e4a4341802f706372853f0a60b7e2e27"
 
   url "https://github.com/ganggangstone/where-were-we/releases/download/v#{version}/where-were-we_#{version}_aarch64-apple-darwin.zip"
   name "where-were-we"
