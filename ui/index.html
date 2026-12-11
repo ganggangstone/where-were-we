@@ -2391,7 +2391,7 @@ function render() {
   if ($('unfocus')) $('unfocus').onclick = () => { S.focus = null; render(); };
   $('map').scrollTop = top; $('map').scrollLeft = left; $('insp').scrollTop = itop;
   document.querySelectorAll('[data-proposal]').forEach(b => b.onclick = () => { S.showProposal = b.dataset.proposal === '1'; S.node = null; render(); });
-  if ($('requestBriefing')) $('requestBriefing').onclick=()=>openAnalysisPanel('briefing_request');
+  if ($('requestBriefing')) $('requestBriefing').onclick=()=>{openAnalysisPanel('briefing_request');if(typeof AnalysisRun!=='undefined')void AnalysisRun.startBriefing();};
   if(sys)document.querySelectorAll('[data-inventory]').forEach(box=>{
     box.onchange=e=>{
       if(e.target.matches('[data-directory-file]') && S.inventoryDirectory){S.inventoryDirectory.file=e.target.value;S.inventoryDirectory.page=0;render();}

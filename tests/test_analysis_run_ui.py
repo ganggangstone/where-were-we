@@ -37,7 +37,8 @@ const $ = id => elements[id] || null;
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const PLAN_NAMES = {analysis:'상세 지도',system:'서비스 전체 보기'};
 const connectionDisplayName = id => 'Repository '+id;
-const errorReason = raw => String(raw).trim();  // index.html cleans the raw line; here only its placement matters
+const errorReason = raw => String(raw).trim();
+let statusLine='';const setStatus=text=>{statusLine=text;};const tr=text=>text;  // index.html cleans the raw line; here only its placement matters
 const analysisButtonText = () => AnalysisRun.stateLabel();
 elements.insp.querySelectorAll=selector=>{
  const unit=/^\[data-(unit-[a-z]+)\]$/.exec(selector);
@@ -206,6 +207,27 @@ assert(!$('renewFullAnalysis') && html.includes('Analyze · 4 calls'),'One start
 await $('startFullAnalysis').onclick();await flush();
 const intent=calls.find(c=>c.command==='analysis_run_start').args.scope.intent;
 assert(!('max_calls' in intent) && !('renew' in intent),'The start sends no cap');
+""")
+
+    def test_briefing_press_starts_a_new_run_over_an_old_failure(self):
+        self.check_js(r"""
+S.analysisChoice={task:'briefing_request'};S.briefings={dev:{en:{state:'stale'}}};
+status=runRecord('failed',{intent:{task:'briefing',targets:[]},error:{code:'analysis_blocked',message:'Some analysis is blocked: x'}});
+native=(command,args)=>command==='analysis_run_start'?{...runRecord('preparing',{id:'run-2',intent:{task:'briefing',targets:[]},announced:{total:2}})}:undefined;
+await open();await AnalysisRun.startBriefing();await flush();
+assert(count('analysis_run_start')===1 && calls.find(c=>c.command==='analysis_run_start').args.scope.intent.task==='briefing','One press starts a briefing run');
+assert(!$('insp').innerHTML.includes('Could not start') && $('insp').innerHTML.includes('/2'),'The new run, with its call count, replaces the old failure');
+""")
+
+    def test_briefing_press_with_an_active_run_or_a_current_result_starts_nothing(self):
+        self.check_js(r"""
+S.analysisChoice={task:'briefing_request'};S.briefings={dev:{en:{state:'stale'}}};
+status=runRecord('running',{intent:{task:'briefing',targets:[]}});
+await open();await AnalysisRun.startBriefing();await flush();
+assert(count('analysis_run_start')===0,'An active run is shown, not started again');
+status=null;S.briefings={dev:{en:{state:'saved'}}};S.loadToken++;
+await AnalysisRun.startBriefing();await flush();
+assert(count('analysis_run_start')===0 && statusLine==='최신 결과','A current explanation needs no run and says so');
 """)
 
     def test_a_blocked_run_names_its_reason_in_the_panel(self):

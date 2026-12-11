@@ -160,12 +160,28 @@ const AnalysisRun = (() => {
     run = null; busy = false; error = null;
     if (S.project) void check();
   }
-  async function providers() {
-    if (providerBusy) return;
+  let providerJob = null;
+  function providers() {
+    // A caller that must know the account (startBriefing) waits for the check already under way.
+    if (providerJob) return providerJob;
     providerBusy = true; paint();
-    try { provider = decode(await invoke('analysis_providers', {}))?.providers?.find(p => (p.id || p.provider) === 'claude') || {error_code:'CLI_UNAVAILABLE'}; }
-    catch { provider = {error_code:'CLI_UNAVAILABLE'}; }
-    finally { providerBusy = false; paint(); }
+    providerJob = (async () => {
+      try { provider = decode(await invoke('analysis_providers', {}))?.providers?.find(p => (p.id || p.provider) === 'claude') || {error_code:'CLI_UNAVAILABLE'}; }
+      catch { provider = {error_code:'CLI_UNAVAILABLE'}; }
+      finally { providerBusy = false; providerJob = null; paint(); }
+    })();
+    return providerJob;
+  }
+  // 「변경 설명 만들기」: one press starts a new changes run for the current scope. An active run is only shown;
+  // a current saved explanation needs no run. An unusable account stays visible through html()'s account message.
+  async function startBriefing() {
+    syncScope();
+    if (!provider) await providers();
+    await check();
+    if (active()) return;
+    if (S.briefings?.[S.branch]?.[S.lang]?.state === 'saved') { setStatus(tr('최신 결과')); return; }
+    run = null; error = null; paint();  // an earlier run of this scope is not the state of this press
+    await execute('analysis_run_start');
   }
   async function execute(command) {
     syncScope();
@@ -707,6 +723,6 @@ const AnalysisRun = (() => {
   function open() { syncScope(); if (!provider && !providerBusy) void providers(); void check(); }
   window.addEventListener('focus', () => { syncScope(); void check(); });
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) { syncScope(); void check(); } });
-  return {syncScope, open, html, overviewHtml, boardHtml, savedScopeHtml, bind, bindMapResults, stateLabel, shortState, check, checkAccount:()=>{void providers();void check();}};
+  return {syncScope, open, startBriefing, html, overviewHtml, boardHtml, savedScopeHtml, bind, bindMapResults, stateLabel, shortState, check, checkAccount:()=>{void providers();void check();}};
 })();
 AnalysisRun.syncScope();
