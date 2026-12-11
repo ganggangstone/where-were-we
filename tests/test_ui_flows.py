@@ -695,7 +695,7 @@ class Flows(unittest.TestCase):
  window.refreshOutput='web: FAILED: unavailable';
  await doRefresh();await wait();
  assert(!calls.some(c=>c.command==='analysis_plan'),'Failed collection does not prepare an analysis');
- assert($('status').textContent.includes(tr('새 지도를 가져오지 못했다. 자세한 이유는 「오류 내용」에 있다.')),'Keep the collection failure visible');
+ assert($('status').textContent.includes(tr('새 지도를 가져오지 못했다.')),'Keep the collection failure visible');
 ''')
 
     def test_a_failed_repository_shows_its_failure_once_in_its_own_row(self):
@@ -1785,7 +1785,7 @@ class AutoRead(unittest.TestCase):
         self.check(r"""
  await copied();done();window.failRead=true;
  await back();const n=reads();
- assert(S.analysisRequest.state==='error' && pane().includes(tr('결과를 읽지 못했다. 자세한 이유는 「오류 내용」에 있다.')) && $('checkAnalysisResults') && !$('checkAnalysisResults').disabled,'A failed read shows the error with the manual retry');
+ assert(S.analysisRequest.state==='error' && pane().includes(tr('결과를 읽지 못했다.')) && $('checkAnalysisResults') && !$('checkAnalysisResults').disabled,'A failed read shows the error with the manual retry');
  await wait(200);assert(reads()===n,'No timed retry after an error');
  window.failRead=false;pending();
  await back();const m=reads();
@@ -1980,7 +1980,7 @@ class UxWriting(unittest.TestCase):
     def test_errors_are_explained_and_keep_the_original_text_in_details(self):
         self.check(r'''
  window.failRefresh=true;await doRefresh();
- assert($('status').classList.contains('error') && !$('status').textContent.includes('fictional collection error'),'The status line explains the failure: '+$('status').textContent);
+ assert($('status').classList.contains('error') && $('status').textContent.includes('fictional collection error'),'The status line names the reason: '+$('status').textContent);
  const raw=$('error-detail');
  assert(!raw.hidden && raw.textContent.includes('fictional collection error') && raw.querySelector('[data-copy-error]'),'The original error stays in copyable details');
  assert(!/SSH/.test(githubErrorText('GITHUB_ACCESS|github.com|me|download|web')) && !/SSH/.test(githubErrorText('GITHUB_ACCESS|github.com|me|fetch|web')),'Download failures do not blame SSH keys');
@@ -1998,12 +1998,13 @@ class UxWriting(unittest.TestCase):
  assert($('analysisResultState').querySelector('details')?.textContent.includes('fictional read failure'),'Result read errors keep details inside the status');
  U.latest={version:'9.9.9',newer:true,notes:'',url:''};
  const cause=e=>{U.job={stage:'failed',version:'9.9.9',error:e};return updateMessage();};
+ assert(analysisRequestError('Traceback (most recent call last):\n  File "/Users/someone/x.py", line 1\nValueError: Refresh this repository first')===tr('AI에 보낼 글을 만들지 못했다.')+' Refresh this repository first','The request failure names the reason inline');
  assert(!$('updateConnectionDiagnostic'),'No reconnect step without a completed update');
  assert(cause('The previous update was interrupted. Recovery copy: /safe/recovery')===tr('업데이트가 도중에 멈췄다. 「오류 내용」에 복구 방법이 있다.'),'A preserved recovery copy is not a failed restore');
  assert(cause('Could not reopen the updated app: x; disk full. Recovery copy: /b')===tr('이전 버전을 자동으로 복구하지 못했다. 「오류 내용」에 복구 파일 위치가 있다.'),'A failed rollback is named');
  assert(cause('Open the Homebrew-installed app to update it here')===tr('앱에서 업데이트하려면 Homebrew로 설치해야 한다. 「직접 업데이트하기」에 터미널 명령이 있다.'),'Install origin precondition');
  assert(cause('Another app update is already running')===tr('이미 업데이트 중이다.'),'Busy update');
- assert(cause('Could not copy the app for recovery')===tr('새 버전을 설치하지 못했다.')+' '+tr('업데이트하지 못했다. 자세한 이유는 「오류 내용」에 있다.'),'A failed backup before installing is not a failed restore');
+ assert(cause('Could not copy the app for recovery')===tr('새 버전을 설치하지 못했다.')+' Could not copy the app for recovery','A failed backup before installing is not a failed restore');
  assert(cause('Could not restore app: busy. Preserved files: /p')===tr('이전 버전을 자동으로 복구하지 못했다. 「오류 내용」에 복구 파일 위치가 있다.'),'Explicit restore failure');
  assert(cause('Wait for collection or AI work to finish before updating')===tr('새로고침이나 분석이 끝나면 업데이트할 수 있다.'),'Busy precondition');
  assert(cause('Homebrew does not have the requested stable version yet')===tr('Homebrew에 새 버전이 올라오면 업데이트할 수 있다.'),'Version not ready');
@@ -2018,7 +2019,7 @@ class UxWriting(unittest.TestCase):
 
     def test_settings_read_failure_keeps_the_original_error(self):
         self.check(r'''
- assert($('status').classList.contains('error') && $('status').textContent===tr('설정을 읽지 못했다. 자세한 이유는 「오류 내용」에 있다.') && $('error-detail').textContent.includes('fictional settings read failure'),'Settings read failure is explained with its original text');
+ assert($('status').classList.contains('error') && $('status').textContent.startsWith(tr('설정을 읽지 못했다.')) && $('error-detail').textContent.includes('fictional settings read failure'),'Settings read failure is explained with its original text');
 ''',query='&settingsFail=1')
 
     def test_baseline_notice_only_for_since_previous_refresh_and_names_the_next_refresh(self):

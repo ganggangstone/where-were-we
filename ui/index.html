@@ -94,7 +94,7 @@ const UI_EN = {
   "요청 복사":"Copy request",
   "결과 확인":"Check results",
   "「결과 확인」은 저장한 분석 결과만 읽는다.":"Reads results only. This is not a refresh; Changes and the comparison start stay unchanged.",
-  "결과를 읽지 못했다. 자세한 이유는 「오류 내용」에 있다.":"Could not read the results. Check the error details.",
+  "결과를 읽지 못했다.":"Could not read the results.",
   "복사하지 못했다. 안내를 열면 직접 복사할 수 있다.":"Could not copy. Try again or open the instructions to copy them manually.",
   "안내를 만들지 못했다. 다시 연결해야 한다.":"Could not create the instructions. Try again.",
   "결과 보기":"View results",
@@ -123,8 +123,7 @@ const UI_EN = {
   '앱을 닫고 업데이트하는 중…': 'Closing the app and installing the update…',
   '새 버전으로 다시 여는 중…': 'Reopening the updated app…',
   '새 버전을 설치했다.': 'Update completed.',
-  '업데이트하지 못했다. 자세한 이유는 「오류 내용」에 있다.': 'The update failed. Check the error details, then try again.',
-  '새 버전을 설치하지 못했다.': 'Could not install the new version.', '새 버전을 열지 못했다. 자세한 이유는 「오류 내용」에 있다.': 'Could not reopen the updated app. Check the error details.',
+  '새 버전을 설치하지 못했다.': 'Could not install the new version.', '새 버전을 열지 못했다.': 'Could not reopen the updated app.',
   '앱에서 업데이트하려면 Homebrew로 설치해야 한다. 「직접 업데이트하기」에 터미널 명령이 있다.': 'Only the Homebrew-installed app can update here. Use the command under Update manually.',
   '새로고침이나 분석이 끝나면 업데이트할 수 있다.': 'Try again after refresh or AI work finishes.',
   'Homebrew에 새 버전이 올라오면 업데이트할 수 있다.': 'Homebrew does not have the new version yet. Try again later.',
@@ -150,7 +149,7 @@ const UI_EN = {
   '검색 결과': 'Search results', '찾은 것 ': 'Found: ', '검색 결과가 없다.': 'Nothing found.', '검색 지우기': 'Clear search', "개 더 · 검색 범위 좁히기":" more · Refine your search",
   '프로그램 작업': 'Program job', '프로그램': 'Program', '연결': 'Connection', '데이터': 'Data',
   '미분류': 'Ungrouped', '아직 묶이지 않은 화면': 'Screens not yet grouped',
-  '연결된 저장소를 읽는 중…': 'Reading the connected repository…', '서비스를 열지 못했다. 자세한 이유는 「오류 내용」에 있다.': 'Could not read the service. Check the error details.', '새 지도를 가져오지 못했다. 자세한 이유는 「오류 내용」에 있다.': "Couldn't load the new map. Open the error details to see why.",
+  '연결된 저장소를 읽는 중…': 'Reading the connected repository…', '서비스를 열지 못했다.': 'Could not read the service.', '새 지도를 가져오지 못했다.': "Couldn't load the new map.",
   'AI가 정리한 이름': 'AI labels',
   '→ 선택 화면': 'Leads to selected screen', '선택 화면 →': 'Reached from selected screen',
   '이 브랜치에만': "This branch only", '지도에 표시할 브랜치': "Branch shown on the map", '저장소 이름 없음': 'Unnamed repository',
@@ -188,7 +187,7 @@ const UI_EN = {
   '연결된 저장소': 'Linked repository', '화면 쪽 ': 'Frontend ', ' · 서버 쪽 ': ' · Backend ',
   '테스트 코드가 안 보인다면?': 'Missing test links?',
   ' AI에 글을 보내면 이 서버 요청을 쓰는 테스트를 찾을 수 있다. ': ' Tests are linked only by configured rules. Your AI can find tests, update the rules or record individual links, and may refresh to check them. ',
-  'AI에게 테스트 찾기 요청': 'Ask your AI to find tests', 'AI에 보낼 글을 만들지 못했다. 자세한 이유는 「오류 내용」에 있다.': 'Could not create the request. Check the error details.', '이 일 복사': 'Copy action', '이 서버 요청을 쓰는 화면 ': 'Screen callers: ',
+  'AI에게 테스트 찾기 요청': 'Ask your AI to find tests', 'AI에 보낼 글을 만들지 못했다.': 'Could not create the request for AI.', '이 일 복사': 'Copy action', '이 서버 요청을 쓰는 화면 ': 'Screen callers: ',
   '실행 환경에서 확인 필요': 'Requires a check in the running environment', '아직 읽지 않음': 'Not read yet',
   '이 저장소': "This repository", '다른 저장소': "Other repository", '사본을 끼워 씀': 'Uses a copied version', '코드 없음': 'No source available',
   '근거 줄이 바뀜': 'Code quote changed',
@@ -234,7 +233,7 @@ const UI_EN = {
   '설정':'Settings', '저장하고 새로고침':'Save and refresh', '비교 시작 시점':'Changes since',
    '시작 시각':'Start time',
   '서비스를 열 때 새로고침':'Refresh when opening a service',
-  '비교할 날짜와 시각 필요.':'Choose a comparison time.', '설정을 저장하지 못했다. 자세한 이유는 「오류 내용」에 있다.':'Could not save settings. Check the error details.',
+  '비교할 날짜와 시각 필요.':'Choose a comparison time.', '설정을 저장하지 못했다.':'Could not save settings.',
   '이후':'onward', '선택한 기준 이후 달라진 것 없음':'No changes since the selected baseline',
   '이 프로그램이 하는 일 알아보기':'Analyze this program’s jobs',
   '이 프로그램이 하는 일을 아직 분석하지 않았다.':'Program jobs have not been analyzed yet.',
@@ -301,7 +300,7 @@ const UI_EN = {
   '맨 위 폴더':'top folder','연결 설정에서 지정':'Set when connecting','코드에서 찾은 연결':'Found in code','가져다 씀':'Uses','화면 수':'Screens','자세한 목록':'Detailed lists','분석하기':'Analyze','코드가 부름':'Code calls','같은 파일을 다른 버전으로 씀':'Uses another version of the same file','읽기 규칙':'reading rules','읽은 언어 없음':'No language read','JS/TS 상대 경로 import·재내보내기':'JS/TS relative imports and re-exports',
   "한 저장소가 다른 저장소의 서버를 쓰면 선으로 잇는다.": "A line connects a repository to the repository that serves it.", "파일을 종류별로 나눈 그림이다.": "Files grouped by type.", "저장소가 맡은 일과 저장소 사이 연결을 그렸다.": "What the repositories do and how they connect.", "화면을 하는 일별로 묶고 연결했다.": "Screens grouped by what they do, with links between groups.", "같은 일을 하는 화면끼리 모았다.": "Screens grouped by what they do.", "서버가 저장하는 데이터와 그 데이터를 쓰는 화면을 모았다.": "Data the server stores and the screens that use it.", "예: 로그인 화면": "e.g. Sign-in screen", "화면과 서버가 하는 일 보기": "Explore screens and server functions", "서비스 전체 보기": "Explore the whole service", "같은 일을 하는 화면 묶기": "Group screens by what they do", "바뀐 것 알아보기": "Find out what changed", "AI에 보낼 글 만들기": "Write a message for your AI", "다른 분석 고르기": "Choose another analysis", "저장소 연결을 확인하는 중…": "Checking that your repository is connected…", "첫 지도를 만드는 중…": "Building your first map…", "연결을 저장했다. 새로고침하면 빠진 저장소를 다시 가져온다.": "Connection saved. Refresh to retry the missing repositories.", "GitHub 주소 필요.": "Enter a GitHub URL.", "이미 연결한 GitHub 저장소다.": "This GitHub repository is already connected.", "이 GitHub 주소에 코드가 없다.": "There's no code at this GitHub URL.", "저장소를 보관하던 위치가 바뀌었다. 연결 설정에서 위치 확인 필요.": "The repository moved. Check its location in connection settings.", "앱이 AI와 연결할 수 있는지 확인하는 중…": "Checking whether the app can connect to your AI…", "AI 연결에 필요한 도구가 빠졌다.": "Some tools needed to connect your AI are missing.", "AI에 보낼 연결 수정 글 복사": "Copy a message asking your AI to fix the connection", "복사했다. 작업하던 AI 채팅에 붙여 넣으면 보낼 수 있다.": "Copied. Paste it into your AI chat.", "연결 확인 결과를 읽지 못했다. 연결 진단 재시도 필요.": "Couldn't read the connection check. Run diagnostics again.", "연결 상태를 읽지 못했다. 연결 진단 재시도 필요.": "Couldn't read the connection status. Run diagnostics again.", "앱이 AI와 연결할 준비를 마쳤다.": "The app is ready to connect to your AI.", "AI가 연결됐는지 아직 확인하지 않았다.": "Your AI connection hasn't been checked yet.", "작업하던 AI가 앱에 연결됐다.": "Your AI is connected to the app.", "설정에 다른 서버가 들어 있다.": "The settings point to a different server.", "AI가 다른 서버에 연결됐다.": "Your AI is connected to a different server.", "연결 확인 시간이 지났다. 연결 다시 확인 필요.": "The connection check expired. Check again.", "진단한 뒤 앱 코드가 바뀌었다. 다시 진단하면 지금 앱을 확인할 수 있다.": "The app code changed after the check. Run diagnostics again.", "앱에 필요한 파일이 빠졌다. 앱 다시 설치 필요.": "Required files are missing. Reinstall the app.", "설정에 적힌 실행 파일이나 서버가 없다.": "Couldn't find the app files in the configured location.", "설정에 적힌 위치에 앱이 없다. 앱 설치 위치 확인 필요.": "The app is missing from the configured location. Check where it was installed.", "서버 정보를 읽지 못했다. 앱을 업데이트하면 다시 진단할 수 있다.": "Couldn't read server information. Update the app, then run diagnostics again.", "확인한 기능": "Features checked", "가져온 자료 확인 필요.": "Check what was collected.", "일부 파일이나 PR이나 이슈가 빠졌을 수 있다.": "Some files or work history may be missing.", "아직 지도가 없다.": "There's no map yet.", "↻ 지도 만들기": "↻ Build map", "지도에 보일 이름 (선택)": "Map name (optional)", "저장소 추가·수정": "Add or edit repositories", "이 브랜치에는 비교할 지도가 없다.": "There is no earlier map for this branch.", "이 브랜치에 선택한 화면이 없다.": "This branch does not have the selected screen.", "아직 서비스 전체 그림이 없다.": "There’s no service diagram yet.", "이 저장소에서 화면을 찾지 못했다.": "No screens found in this repository.", "이 저장소에 묶을 화면이 없다.": "There are no screens to group in this repository.", "이 저장소에서 서버가 저장하는 데이터를 찾지 못했다.": "No stored data found in this repository.", "「분석하기」를 누르면 같은 일을 하는 화면끼리 묶는다.": "Select Analyze to group screens by what they do.", "작업하던 AI에 연결 맡기기": "Ask your AI to connect", "첫 분석은 연결한 AI의 요금과 사용 한도를 따른다.": "The first analysis uses your AI plan's rates and limits.", "확인한 뒤에 분석 시작": "Analysis starts after you confirm", "아직 연결한 서비스가 없다. AI 채팅에서 연결을 마치면 여기에 지도가 나온다.": "No service connected yet. Finish connecting in your AI chat to see the map here.", "저장한 결과를 읽지 못했다.": "Couldn't load saved results.", "AI에 분석 맡기기": "Ask your AI to analyze", "남은 분석을 AI에 맡기기": "Ask your AI to finish the analysis", "내 마지막 커밋부터": "Since I last committed code", "고른 시각부터": "Since the selected time", "마지막 새로고침 뒤": "Since the last refresh", "실행하는 코드": "Code that runs", "코드가 맡은 일": "What the code does", "저장소 간 서버 요청 (베타)": "Cross-repository server requests (beta)", "연결한 서버의 주소와 일치": "Matches an address on the connected server", "준비한 글을 AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.": "Copy the message into your AI chat.",
   "코드를 읽지 못했다. 새로고침하면 다시 읽는다.": "Couldn't read the code. Refresh to try again.", "코드 읽는 중": "Reading code", "읽어 둔 코드가 없다. 새로고침하면 코드를 읽는다.": "No code loaded. Refresh to read it.", "이 화면이 보내는 서버 요청을 찾지 못했다.": "No server requests found on this screen.", "저장소 지도": "Repository map", "AI에 보낼 글 복사": "Copy message for your AI", "복사했다. AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.": "Copied. Paste it into your AI chat.", "저장한 결과를 확인하는 중…": "Checking saved results…", "새 결과가 없다. AI가 저장하면 확인할 수 있다.": "No new results. Check again after your AI saves them.", "남은 분석 모두 맡기기": "Ask your AI to finish all analyses", "고른 기능": "Selected feature", "분석 전": "Not analyzed yet", "코드가 바뀌어 다시 분석해야 한다.": "The code changed. Analyze it again.", "이 그림은 이전 코드로 만들었다.": "This diagram is based on older code.", "앱 서버를 켜지 못했다. 앱 설치 위치 확인 필요.": "Couldn't start the app server. Check where the app is installed.", "이 파일을 읽거나 실행할 권한이 없다.": "You don't have permission to read or run this file.", "연결을 확인하지 못했다. 연결 진단 재시도 필요.": "Couldn't check the connection. Run diagnostics again.", "앱에서 이 설정을 읽을 수 없다. AI에 확인을 맡길 수 있다.": "The app can't read these settings. Ask your AI to check them.", "서버 위치를 찾지 못했다. AI에 설정 확인을 맡길 수 있다.": "Couldn't locate the server. Ask your AI to check the settings.", "AI가 이전 연결을 쓰고 있다. 새 AI 채팅을 열거나 연결 수정 글을 보내면 다시 연결할 수 있다.": "Your AI is using an old connection. Open a new chat or send the message to fix it.", "AI가 연결됐지만 일부 기능을 쓸 수 없다. 새 AI 채팅이나 연결 수정 글로 다시 연결할 수 있다.": "Your AI is connected but some tools are unavailable. Open a new chat or send the message to fix it.", "업데이트를 마쳤다. AI 연결 다시 확인 필요.": "Check your AI connection again after updating.", "AI가 지은 이름": "Name from AI",
-  "저장소를 연결해 지도를 만들면 검색할 수 있다.": "Connect your repository and build a map to start searching.", "연결을 저장했다. 새로고침하면 첫 지도와 AI에 보낼 글이 준비된다.": "Connection saved. Refresh to build your first map and prepare a message for your AI.", "설정을 읽지 못했다. 자세한 이유는 「오류 내용」에 있다.": "Couldn't read settings. Open the error details.", "연결을 저장하지 못했다. 저장소 주소와 인터넷 연결 확인 필요.": "Couldn't save the connection. Check the repository location and your internet connection.", "연결한 저장소가 없다. 「저장소 추가·수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.": "No repositories connected. Open Add or edit repositories to add a GitHub URL or a repository folder.", "AI에 맡기지 못한 분석": "Analyses you couldn't send", "분석을 시작할 수 없다. ": "Couldn't start analysis. ", "이전 코드의 설명이다. 다시 분석하면 지금 코드의 설명을 볼 수 있다.": "This explains older code. Analyze the current code again.", "이전 결과": "Earlier results", "설정을 바꿨다. 새로고침하면 지도에 반영된다.": "Settings changed. Refresh to apply them.", "관련 이슈를 가져오지 못했다.": "Couldn't load related issues.", "비교 시작점을 바꿨다. 새로고침하면 새 시작점부터 비교한다.": "The comparison start changed. Refresh to compare again.", "AI가 찾음": "Found by AI", "앱과 AI가 코드에서 찾음": "Found in code by the app and AI", "앱이 코드에서 찾지 못했다. 「분석하기」에서 화면과 서버가 하는 일을 살펴볼 수 있다.": "The app couldn't find it in the code. Analyze to explore screens and server functions.", "AI가 어디까지 읽었는지 확인하지 못함": "Couldn't check what the AI read", "이 화면으로 이어지는 길을 찾지 못함": "No links to this screen found", "아직 새로고침한 적이 없다.": "No refresh yet.", "서버 경로 (베타)": "Server routes (beta)", "코드 위치": "Code location", "GitHub PR과 이슈를 아직 가져오지 않음": "GitHub PRs and issues have not been collected", "관련 PR·이슈 없음": "No related PRs or issues",
+  "저장소를 연결해 지도를 만들면 검색할 수 있다.": "Connect your repository and build a map to start searching.", "연결을 저장했다. 새로고침하면 첫 지도와 AI에 보낼 글이 준비된다.": "Connection saved. Refresh to build your first map and prepare a message for your AI.", "설정을 읽지 못했다.": "Couldn't read settings.", "연결을 저장하지 못했다. 저장소 주소와 인터넷 연결 확인 필요.": "Couldn't save the connection. Check the repository location and your internet connection.", "연결한 저장소가 없다. 「저장소 추가·수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.": "No repositories connected. Open Add or edit repositories to add a GitHub URL or a repository folder.", "AI에 맡기지 못한 분석": "Analyses you couldn't send", "분석을 시작할 수 없다. ": "Couldn't start analysis. ", "이전 코드의 설명이다. 다시 분석하면 지금 코드의 설명을 볼 수 있다.": "This explains older code. Analyze the current code again.", "이전 결과": "Earlier results", "설정을 바꿨다. 새로고침하면 지도에 반영된다.": "Settings changed. Refresh to apply them.", "관련 이슈를 가져오지 못했다.": "Couldn't load related issues.", "비교 시작점을 바꿨다. 새로고침하면 새 시작점부터 비교한다.": "The comparison start changed. Refresh to compare again.", "AI가 찾음": "Found by AI", "앱과 AI가 코드에서 찾음": "Found in code by the app and AI", "앱이 코드에서 찾지 못했다. 「분석하기」에서 화면과 서버가 하는 일을 살펴볼 수 있다.": "The app couldn't find it in the code. Analyze to explore screens and server functions.", "AI가 어디까지 읽었는지 확인하지 못함": "Couldn't check what the AI read", "이 화면으로 이어지는 길을 찾지 못함": "No links to this screen found", "아직 새로고침한 적이 없다.": "No refresh yet.", "서버 경로 (베타)": "Server routes (beta)", "코드 위치": "Code location", "GitHub PR과 이슈를 아직 가져오지 않음": "GitHub PRs and issues have not been collected", "관련 PR·이슈 없음": "No related PRs or issues",
   "AI에 글을 보내면 이 서버 요청을 쓰는 테스트를 찾을 수 있다.": "Send the message to your AI to look for tests that use this server requests.", "이 화면이 보내는 서버 요청": "Server requests sent by this screen",
   '저장소': 'Repository',
   '커밋 ': "Commits: ",
@@ -335,6 +334,9 @@ function lineLegend(items) {
 // 알려진 오류는 번역한 안내로 보여 주고, 원문(경로·명령·복구 위치 포함)은 접힌 칸에서 그대로 읽고 복사할 수 있게 둔다.
 function errorDetails(raw) { return raw ? `<details class="context-help error-detail"><summary>${tr('오류 내용')}</summary><pre class="prompt mono">${esc(raw)}</pre><button class="btn quiet" data-copy-error>${tr('오류 내용 복사')}</button></details>` : ''; }
 function errorHtml(message,raw) { return esc(message)+errorDetails(raw); }
+// 실패 안내 뒤에 원문의 마지막 줄을 이유로 붙인다. 예외 이름과 홈 경로는 떼고, 원문 전체는 「오류 내용」 칸에 둔다.
+function errorReason(raw) { const line=String(raw ?? '').split('\n').map(l=>l.trim()).filter(Boolean).pop() || ''; return line.replace(/^([\w.]*(Error|Exception))\s*:\s*/,'').replace(/\/(Users|home)\/[^/\s]+/g,'~').slice(0,200); }
+function failText(message,raw) { const reason=errorReason(raw); return tr(message)+(reason ? ' '+reason : ''); }
 function connectionDisplayName(id) {
   const repo=S.projectInfo?.repositories?.find(repo=>repo.id===id);
   return repo ? repo.name || id : id;
@@ -457,13 +459,13 @@ function updateMessage() {
   const raw=String(U.job.error || ''),known=[
     [/previous update was interrupted/,'업데이트가 도중에 멈췄다. 「오류 내용」에 복구 방법이 있다.'],
     [/Could not restore app|No complete recovery copy|; .*Recovery copy:/,'이전 버전을 자동으로 복구하지 못했다. 「오류 내용」에 복구 파일 위치가 있다.'],
-    [/reopen/,'새 버전을 열지 못했다. 자세한 이유는 「오류 내용」에 있다.'],
+    [/reopen/,'새 버전을 열지 못했다.',true],
     [/Open the Homebrew-installed app/,'앱에서 업데이트하려면 Homebrew로 설치해야 한다. 「직접 업데이트하기」에 터미널 명령이 있다.'],
     [/Wait for collection or AI work/,'새로고침이나 분석이 끝나면 업데이트할 수 있다.'],
     [/does not have the requested stable version/,'Homebrew에 새 버전이 올라오면 업데이트할 수 있다.'],
     [/An app update is running|Another app update is already running/,'이미 업데이트 중이다.'],
     [/did not close; no files were replaced/,'앱이 닫히지 않아 설치를 시작하지 못했다. 업데이트 재시도 필요.']].find(([test])=>test.test(raw));
-  return known ? tr(known[1]) : tr('새 버전을 설치하지 못했다.')+' '+tr('업데이트하지 못했다. 자세한 이유는 「오류 내용」에 있다.');
+  return known ? (known[2] ? failText(known[1],raw) : tr(known[1])) : failText('새 버전을 설치하지 못했다.',raw);
 }
 async function pollUpdate() {
   clearTimeout(U.timer);
@@ -573,7 +575,7 @@ function analysisRequestError(error) {
     'Collect again using the current configuration and comparison settings first':'비교 시작점이 바뀌었다. 새로고침하면 바꾼 시점부터 비교할 수 있다.',
     'Code version changed; collect again before requesting a briefing':'브랜치가 바뀌었다. 새로고침하면 지금 브랜치의 설명을 만들 수 있다.'};
   const text=String(error),message=Object.keys(messages).find(key=>text.includes(key));
-  return message?tr(messages[message]):tr('AI에 보낼 글을 만들지 못했다. 자세한 이유는 「오류 내용」에 있다.');
+  return message?tr(messages[message]):failText('AI에 보낼 글을 만들지 못했다.',text);
 }
 // silent: prepared after refresh without opening the panel or touching the clipboard.
 async function requestAgentAction(command,extra={},silent=false) {
@@ -893,7 +895,7 @@ async function loadProject(p, first = true, repository = S.project === p ? S.rep
     // A failed read leaves the shown project and code as the wanted ones, so refresh and reload still apply to them.
     S.desiredProject = S.project; S.desiredRepository = S.repository;
     if (S.project) $('project').value = S.project; if ($('repository')) $('repository').value = S.repository;
-    setStatus(tr('서비스를 열지 못했다. 자세한 이유는 「오류 내용」에 있다.'), true, String(e)); } }
+    setStatus(failText('서비스를 열지 못했다.',e), true, String(e)); } }
 }
 async function reloadCurrent() {
   if (S.desiredProject === S.project && S.desiredRepository === S.repository) await loadProject(S.project,false,S.repository);
@@ -919,7 +921,7 @@ function prepareAfterRefresh(project,repository) {
       // The new code's own first tasks open the request once; a refresh of other code leaves the marker for the refresh that collects it.
       const open=(request.tasks || []).some(t=>waiting.includes(t.repository));if(open)S.openRequestFor=null;
       if(open && !$('guide').open)openAnalysisPanel();else setStatus(tr('새로고침을 마쳤다. 「분석하기」에서 AI에 보낼 글을 볼 수 있다.'));})
-    .catch(error=>{if(S.project===project && S.repository===repository)setStatus(tr('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.'),true,String(error));});
+    .catch(error=>{if(S.project===project && S.repository===repository)setStatus(failText('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.',error),true,String(error));});
 }
 async function doRefresh() {
   const m = S.maps.dev || S.maps.main;
@@ -932,7 +934,7 @@ async function doRefresh() {
   } catch (e) { if (S.desiredProject === project && S.desiredRepository === repository) {S.githubFailure={project,error:String(e)};renderRepositories();
     // A repository row that already shows its own failure and details is the one place for it.
     if((S.projectInfo?.repositories || []).some(r=>r.error && (!repository || r.id===repository)))setStatus('');
-    else setStatus(String(e).includes('GITHUB_ACCESS|') ? githubErrorText(e) : tr('새 지도를 가져오지 못했다. 자세한 이유는 「오류 내용」에 있다.'),true,String(e));} }
+    else setStatus(String(e).includes('GITHUB_ACCESS|') ? githubErrorText(e) : failText('새 지도를 가져오지 못했다.',e),true,String(e));} }
   finally { $('refresh').disabled = false; }
 }
 function githubErrorText(error) {
@@ -2454,7 +2456,7 @@ function render() {
   document.querySelectorAll('[data-tp]').forEach(b => b.onclick = async () => {
     let text;
     try { text = await invoke('tests_prompt', { project: S.project, route: b.dataset.tp, lang: S.lang, repository: b.dataset.repository || S.repository }); }
-    catch (err) { $('tpDone').innerHTML = ' ' + errorHtml(tr('AI에 보낼 글을 만들지 못했다. 자세한 이유는 「오류 내용」에 있다.'), String(err)); return; }
+    catch (err) { $('tpDone').innerHTML = ' ' + errorHtml(failText('AI에 보낼 글을 만들지 못했다.',err), String(err)); return; }
     // 복사가 막혀도 실제 요청 원문이 있으니 직접 복사할 수 있게 펼칠 칸을 준다.
     try { await navigator.clipboard.writeText(text); $('tpDone').textContent = ' ' + tr('복사했다. 작업하던 AI 채팅에 붙여 넣으면 보낼 수 있다.'); }
     catch { $('tpDone').innerHTML = ' ' + esc(tr('복사하지 못했다. 안내를 열면 직접 복사할 수 있다.')) + helpDetails(`<pre class="prompt mono">${esc(text)}</pre>`, '요청 내용 보기'); } });
@@ -2496,7 +2498,7 @@ function renderSettings() {
     if(value.since==='time' && !value.since_time){$('settingsError').textContent=tr('비교할 날짜와 시각 필요.');return;}
     $('saveSt').disabled=true;
     try { await persistSettings(value);dialog.close();return true; }
-    catch(error){$('settingsError').innerHTML=String(error).includes('Choose a valid comparison time')?errorHtml(tr('비교할 날짜와 시각 필요.'),String(error)):errorHtml(tr('설정을 저장하지 못했다. 자세한 이유는 「오류 내용」에 있다.'),String(error));}
+    catch(error){$('settingsError').innerHTML=String(error).includes('Choose a valid comparison time')?errorHtml(tr('비교할 날짜와 시각 필요.'),String(error)):errorHtml(failText('설정을 저장하지 못했다.',error),String(error));}
     finally {if($('saveSt'))$('saveSt').disabled=false;}
   };
   if($('saveRefresh'))$('saveRefresh').onclick=async()=>{if(await $('saveSt').onclick())await doRefresh();};
@@ -2525,7 +2527,7 @@ function renderAgentPrompt() {
   const target=request?.target==='*' ? tr('모든 저장소') : request?.target ? connectionDisplayName(request.target) : '';
   // Keep manual result reads visible after copying, even when automatic reads are pending.
   const ready=request && ['saved','previous','proposal','proposal_previous','proposal_partial','partial'].includes(request.state);
-  const status=request?.error?errorHtml(tr('결과를 읽지 못했다. 자세한 이유는 「오류 내용」에 있다.'),request.error):tr(request?.state==='prepared' && request.copied?'복사했다. AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.':states[request?.state] || states.prepared);
+  const status=request?.error?errorHtml(failText('결과를 읽지 못했다.',request.error),request.error):tr(request?.state==='prepared' && request.copied?'복사했다. AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.':states[request?.state] || states.prepared);
   const steps=request && ['up_to_date','blocked'].includes(request.state)?`<p class="sub">${esc(tr(task || ''))}</p><div role="status">${tr(states[request.state] || '')}</div>${planSummary(request)}`:request?`<p class="sub">${esc([tr(task || ''),target].filter(Boolean).join(' · '))}</p><div id="analysisResultState" role="status">${status}</div>${['partial','proposal_partial'].includes(request.state) && request.codes ? `<div class="s" data-codes>${[['saved','결과가 저장된 저장소: '],['partial','일부 결과만 저장된 저장소: '],['waiting','결과를 기다리는 저장소: ']].filter(([k])=>request.codes[k].length).map(([k,label])=>`<div>${tr(label)}${esc(request.codes[k].map(connectionDisplayName).join(', '))}</div>`).join('')}</div>` : ''}${request.command==='analysis_plan'?planSummary(request):''}<div class="ctl">${ready?`<button class="btn primary" id="viewAnalysisResults">${tr(request.state.startsWith('proposal')?'AI 제안 보기':'결과 보기')}</button>`:''}<button class="btn ${ready || request.copied || request.state==='error'?'quiet':'primary'}" id="cpAgent">${tr('요청 복사')}</button><button class="btn ${!ready && (request.copied || request.state==='error')?'primary':'quiet'}" id="checkAnalysisResults" ${request.state==='checking'?'disabled':''}>${tr('저장된 결과 새로고침')}</button><span id="cpDone">${request.copied && ready?tr('복사됨'):''}</span></div>`:'';
   const more=request && !['up_to_date','blocked'].includes(request.state)?`<details class="sect"><summary>${tr('요청 내용·다른 분석')}</summary><pre class="prompt mono">${esc(request.handoff ?? S.agentPrompt)}</pre>${analysisChooser(true)}</details>`:analysisChooser();
   // AI 사용량·요금 안내는 이 패널에 한 번만 보인다.
@@ -2577,7 +2579,7 @@ $('updates').onclick = () => { renderUpdates(); $('release-dialog').showModal();
   const ps = await fillProjects();
   if (ps.length) await loadProject(ps[0]); else { S.firstRun = true; render(); if (typeof guideFirstRun === 'function') guideFirstRun(); }
   // Loading a project clears the status line, so a settings read failure is shown after it.
-  if (S.settingsError) setStatus(tr('설정을 읽지 못했다. 자세한 이유는 「오류 내용」에 있다.'),true,S.settingsError);
+  if (S.settingsError) setStatus(failText('설정을 읽지 못했다.',S.settingsError),true,S.settingsError);
   window.appControlReady=true;
 })();
 </script>
