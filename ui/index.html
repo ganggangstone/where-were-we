@@ -614,6 +614,8 @@ function analysisButtonText() {
 const analysisTarget = () => { const t=S.analysisChoice?.target || ''; return t==='*' || S.projectInfo?.repositories?.some(r=>r.id===t) ? t : ''; };
 // 한 가지 작업(동작 과정·프로그램이 하는 일·변경 설명)으로 열면 그 작업의 시작 버튼이 있는 자동 분석을 펼쳐 맨 위에 둔다.
 const SINGLE_TASKS=['make_steps','make_jobs','briefing_request'];
+// The entry points of one detail start its run at once (AnalysisRun.startRun); the full-analysis board keeps its own start.
+function startAnalysis(...args) { openAnalysisPanel(...args); if(typeof AnalysisRun!=='undefined')void AnalysisRun.startRun(); }
 function openAnalysisPanel(task=null,detailTarget='',target=analysisTarget(),area=null) {
   S.automaticPanelOpen=SINGLE_TASKS.includes(task);S.agentPurpose='analysis';S.analysisChoice={target,task,detailTarget,resultContext:{view:S.view,sel:S.sel,open:S.open,focus:S.focus,node:S.node}};
   if(area)Object.assign(S.analysisChoice,{area,maxCalls:area.resources.length});
@@ -1787,7 +1789,7 @@ function bindStructureIndex() {
     bindStructureIndex();
     if(focus)$(focus)?.focus();
   };
-  graph.querySelectorAll('[data-explain-route]').forEach(button=>button.onclick=()=>openAnalysisPanel('scope_overview',button.dataset.explainRoute,S.moduleGraph.repository || ''));
+  graph.querySelectorAll('[data-explain-route]').forEach(button=>button.onclick=()=>startAnalysis('scope_overview',button.dataset.explainRoute,S.moduleGraph.repository || ''));
   if($('registeredRoutes'))$('registeredRoutes').ontoggle=e=>{S.moduleGraph.routesOpen=e.target.open;};
   graph.querySelectorAll('[data-cross-page]').forEach(button=>button.onclick=()=>update({crossPage:Number(button.dataset.crossPage)}));
   if($('explainRouteArea'))$('explainRouteArea').onclick=e=>{
@@ -1795,7 +1797,7 @@ function bindStructureIndex() {
     const index=indexFor(map,repository);
     if(!index)return;
     const area={repository,prefix:S.moduleGraph.routeArea,commit:index.commit,resources:JSON.parse(e.currentTarget.dataset.resources)};
-    openAnalysisPanel('resource_batch','',repository,area);
+    startAnalysis('resource_batch','',repository,area);
   };
   if($('routeArea'))$('routeArea').onchange=e=>update({routeArea:e.target.value,routesOpen:true},'routeArea');
   if($('flowSources'))$('flowSources').ontoggle=e=>{S.moduleGraph.sourcesOpen=e.target.open;};
@@ -1817,7 +1819,7 @@ function bindStructureIndex() {
   graph.querySelectorAll('[data-cli-page]').forEach(button=>button.onclick=()=>update({cliPage:Number(button.dataset.cliPage)}));
   if($('moduleRepository'))$('moduleRepository').onchange=e=>update({repository:e.target.value,file:'',page:{},http:undefined,action:0,resource:null,cliPage:0,workspacePage:0,routeArea:'',crossPage:0,routesOpen:undefined},'moduleRepository');
   graph.querySelectorAll('[data-local-resource]').forEach(button=>button.onclick=()=>update({resource:button.getAttribute('aria-expanded')==='true'?null:button.dataset.localResource,http:undefined,action:0}));
-  if($('explainLocalScope'))$('explainLocalScope').onclick=()=>openAnalysisPanel('scope_overview',S.moduleGraph.resource,S.moduleGraph.repository || '');
+  if($('explainLocalScope'))$('explainLocalScope').onclick=()=>startAnalysis('scope_overview',S.moduleGraph.resource,S.moduleGraph.repository || '');
   graph.querySelectorAll('[data-flow-operation]').forEach(button=>button.onclick=()=>{
     const [http,action]=button.dataset.flowOperation.split('.').map(Number);
     update({http,action});
@@ -2462,9 +2464,9 @@ function render() {
     catch { $('tpDone').innerHTML = ' ' + esc(tr('복사하지 못했다. 안내를 열면 직접 복사할 수 있다.')) + helpDetails(`<pre class="prompt mono">${esc(text)}</pre>`, '요청 내용 보기'); } });
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(copyText(m, s, rows.find(x => x.key === b.dataset.copy)), b));
   document.querySelectorAll('[data-confirm-link]').forEach(b => b.onclick = () => editProject(false, { link: b.dataset.confirmLink.split('|') }));
-  if ($('mk')) $('mk').onclick=()=>openAnalysisPanel('make_steps',S.sel);
-  document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => openAnalysisPanel('make_steps',stepsTarget(M().screens.some(x=>x.path===S.sel)?S.sel:'',[b.dataset.mk])));
-  if ($('makeProgramJobs')) $('makeProgramJobs').onclick=()=>openAnalysisPanel('make_jobs',S.node);
+  if ($('mk')) $('mk').onclick=()=>startAnalysis('make_steps',S.sel);
+  document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => startAnalysis('make_steps',stepsTarget(M().screens.some(x=>x.path===S.sel)?S.sel:'',[b.dataset.mk])));
+  if ($('makeProgramJobs')) $('makeProgramJobs').onclick=()=>startAnalysis('make_jobs',S.node);
   renderPendingActions();
   if (S.agentPrompt != null) renderAgentPrompt();
   if(sys || view==='feat')bindStructureIndex();

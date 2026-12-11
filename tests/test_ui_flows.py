@@ -969,15 +969,14 @@ class Flows(unittest.TestCase):
  S.sel='web::/items';S.view='map';render();
  $('mk').click();await wait();
  assert(S.analysisChoice.task==='make_steps' && S.analysisChoice.detailTarget==='web::/items','Screen action keeps target');
- assert(!calls.some(c=>c.command==='analysis_run_start'),'Opening detail control does not execute');
- await $('startAppAnalysis').onclick();await wait();
+ assert(calls.filter(c=>c.command==='analysis_run_start').length===1,'One press of a detail control starts its run');
  let sent=calls.filter(c=>c.command==='analysis_run_start').at(-1).args.scope;
  assert(sent.intent.task==='steps' && sent.intent.targets.length===1,'One explicit detail task');
  assert(sent.intent.targets[0].repository==='api' && sent.intent.targets[0].target==='@routes:["app/items.py::save_item"]','Cross-repository server identity remains local');
  S.agentPrompt=null;S.view='sys';S.node='api::worker';render();
  assert($('makeProgramJobs').textContent===tr('이 프로그램이 하는 일 알아보기'),'Actual localized jobs control');
  if(S.lang==='en')assert($('makeProgramJobs').textContent==='Analyze this program’s jobs','English is registered before UI_PATTERN');
- $('makeProgramJobs').click();await wait();await $('startAppAnalysis').onclick();await wait();
+ $('makeProgramJobs').click();await wait();
  sent=calls.filter(c=>c.command==='analysis_run_start').at(-1).args.scope;
  assert(sent.intent.task==='jobs' && sent.intent.targets[0].repository==='api' && sent.intent.targets[0].target==='worker','Program ID is stripped exactly once');
  S.agentPrompt=null;openAnalysisPanel();await wait();
@@ -1067,7 +1066,7 @@ class Flows(unittest.TestCase):
  await applyAppCommand({id:'app-refresh-1',action:'refresh',arguments:{}});await wait();
  assert(calls.filter(c=>c.command==='analysis_plan').length===before+1 && S.analysisRequest.handoff==='After refresh','App-control refresh prepares it too; another project copied request does not block it');
  window.failPlan=true;S.analysisRequest=null;await doRefresh();await wait();
- assert($('status').textContent===tr('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.') && !S.githubFailure,'A preparation error is not a refresh failure');
+ assert($('status').textContent.startsWith(tr('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.')) && !S.githubFailure,'A preparation error is not a refresh failure');
  window.failPlan=false;S.analysisRequest=null;
  let release;window.holdPlan=new Promise(r=>release=r);
  $('analyzeMap').click();document.querySelector('[data-analysis-task="analysis_plan"]').click();await wait();

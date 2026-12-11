@@ -80,7 +80,7 @@ const AnalysisRun = (() => {
   }
   const stateLabel = () => run?.cancel_requested && active() ? text('취소 중…','Cancelling…') : ({
     preparing:text('준비 중…','Preparing…'), running:text('분석 중…','Running…'), saving:text('저장 중…','Saving…'),
-    completed:run?.map_gaps?text('완료 · 일부 확인 불가','Completed · some parts unconfirmed'):text('완료','Completed'), failed:text('실패','Failed'), cancelled:text('취소됨','Cancelled')
+    completed:!run?.map_gaps && !(run?.completed_tasks?.length || Number(run?.completed_tasks)>0) && !(run?.tasks?.length || Number(run?.tasks)>0) && run?.intent?.task!=='full'?tr('최신 결과'):run?.map_gaps?text('완료 · 일부 확인 불가','Completed · some parts unconfirmed'):text('완료','Completed'), failed:text('실패','Failed'), cancelled:text('취소됨','Cancelled')
   })[run?.state] || '';
   // 「분석하기」 버튼 뒤에 붙는 짧은 상태: 진행 중이면 저장한 작업 수/전체.
   const shortState = () => {
@@ -172,17 +172,20 @@ const AnalysisRun = (() => {
     })();
     return providerJob;
   }
-  // 「변경 설명 만들기」: one press starts a new changes run for the current scope. An active run is only shown;
-  // a current saved explanation needs no run. An unusable account stays visible through html()'s account message.
-  async function startBriefing() {
+  // An entry point (변경 설명, 동작 과정, 프로그램이 하는 일, 서버 경로 설명) starts a new run for the panel's choice at once.
+  // An active run is only shown; current(): the saved result needs no run. An unusable account stays visible through html().
+  async function startRun(current=()=>false) {
     syncScope();
     if (!provider) await providers();
     await check();
     if (active()) return;
-    if (S.briefings?.[S.branch]?.[S.lang]?.state === 'saved') { setStatus(tr('최신 결과')); return; }
+    if (current()) { setStatus(tr('최신 결과')); return; }
+    try { const choice=intent(); if (choice.task==='resources' && !(choice.max_calls>0)) return; }
+    catch (value) { error = value; paint(); return; }
     run = null; error = null; paint();  // an earlier run of this scope is not the state of this press
     await execute('analysis_run_start');
   }
+  const startBriefing = () => startRun(() => S.briefings?.[S.branch]?.[S.lang]?.state === 'saved');
   async function execute(command) {
     syncScope();
     if (busy || !S.project || (command !== 'analysis_run_cancel' && !usable())) return;
@@ -193,7 +196,7 @@ const AnalysisRun = (() => {
     if (command === 'analysis_run_retry') args.expectedAccount = provider.account;
     revision++; busy = true; error = null; clearTimeout(timer); paint();
     try { await accept(decode(await invoke(command, args)), token); }
-    catch (value) { if (current(token)) { error = value; paint(); } }
+    catch (value) { if (current(token)) { error = value; paint(); if (errorCode(value) === 'already_running') { await check(); if (active()) { error = null; paint(); } } } }
     finally { if (current(token)) { busy = false; paint(); schedule(token); } }
   }
   function mapPin() {
@@ -723,6 +726,6 @@ const AnalysisRun = (() => {
   function open() { syncScope(); if (!provider && !providerBusy) void providers(); void check(); }
   window.addEventListener('focus', () => { syncScope(); void check(); });
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) { syncScope(); void check(); } });
-  return {syncScope, open, startBriefing, html, overviewHtml, boardHtml, savedScopeHtml, bind, bindMapResults, stateLabel, shortState, check, checkAccount:()=>{void providers();void check();}};
+  return {syncScope, open, startRun, startBriefing, html, overviewHtml, boardHtml, savedScopeHtml, bind, bindMapResults, stateLabel, shortState, check, checkAccount:()=>{void providers();void check();}};
 })();
 AnalysisRun.syncScope();

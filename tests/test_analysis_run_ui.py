@@ -219,6 +219,33 @@ assert(count('analysis_run_start')===1 && calls.find(c=>c.command==='analysis_ru
 assert(!$('insp').innerHTML.includes('Could not start') && $('insp').innerHTML.includes('/2'),'The new run, with its call count, replaces the old failure');
 """)
 
+    def test_each_detail_entry_starts_a_new_run_over_an_old_failure(self):
+        for choice,task in (("{task:'make_steps',detailTarget:'/a',targets:[{repository:'service',target:'/a'}]}",'steps'),
+                            ("{task:'make_jobs',detailTarget:'n1',targets:[{repository:'service',target:'n1'}]}",'jobs'),
+                            ("{task:'scope_overview',detailTarget:'/orders',target:''}",'overview'),
+                            ("{task:'resource_batch',maxCalls:2,area:{repository:'',prefix:'/o',commit:'c',resources:['/o/a','/o/b']}}",'resources')):
+            with self.subTest(task=task):
+                self.check_js(r"""
+S.analysisChoice="""+choice+r""";const intent0={task:'"""+task+r"""',targets:[]};
+status=runRecord('failed',{intent:intent0,error:{code:'worker_start_failed',message:'x'}});
+await open();await AnalysisRun.startRun();await flush();
+const start=calls.filter(c=>c.command==='analysis_run_start');
+assert(start.length===1 && start[0].args.scope.intent.task==='"""+task+r"""','One press starts the '+'"""+task+r"""'+' run: '+JSON.stringify(calls));
+""")
+
+    def test_a_refused_second_start_opens_on_the_active_run_and_an_empty_run_says_up_to_date(self):
+        self.check_js(r"""
+S.analysisChoice={task:'make_jobs',detailTarget:'n1',targets:[{repository:'service',target:'n1'}]};
+let served=null;
+native=(command,args)=>{if(command==='analysis_run_start')throw {code:'already_running',message:'busy'};if(command==='analysis_run_status')return served;};
+await open();served=runRecord('running',{intent:{task:'jobs',targets:[{repository:'service',target:'n1'}]}});
+await AnalysisRun.startRun();await flush();
+assert(!$('insp').innerHTML.includes('role="alert"') && AnalysisRun.stateLabel()==='Running…','The refused start shows the active run: '+$('insp').innerHTML);
+served=runRecord('completed',{intent:{task:'jobs',targets:[{repository:'service',target:'n1'}]},tasks:[],completed_tasks:[],current_task:null});
+await AnalysisRun.check();await flush();
+assert(AnalysisRun.stateLabel()==='최신 결과','A run with nothing to do says the result is current');
+""")
+
     def test_briefing_press_with_an_active_run_or_a_current_result_starts_nothing(self):
         self.check_js(r"""
 S.analysisChoice={task:'briefing_request'};S.briefings={dev:{en:{state:'stale'}}};
@@ -776,7 +803,7 @@ assert(!$('savedOverview0'),'Configuration mismatch hides the sample');
         self.assertIn('data-analysis-task=', UI)
         for entry in ('requestBriefing', 'mk'):
             line = next(line for line in UI.splitlines() if f"$('{entry}').onclick=" in line)
-            self.assertIn('openAnalysisPanel(', line)
+            self.assertTrue('openAnalysisPanel(' in line or 'startAnalysis(' in line)
         self.assertIn("requestAgentAction('analysis_plan',{},true)", UI)
 
 
