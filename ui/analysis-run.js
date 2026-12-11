@@ -69,12 +69,13 @@ const AnalysisRun = (() => {
       invalid_output:["AI 답변을 코드와 맞춰 보지 못했다. 분석 재시도 필요.","Couldn't verify the AI answer against the code. Try the analysis again."],
       invalid_result:["AI 답변을 확인하지 못했다. 분석 재시도 필요.","Couldn't verify the AI answer. Try the analysis again."],
       analysis_failed:["분석을 마치지 못했다. 다시 시작하면 남은 분석을 이어간다.","Couldn't finish analysis. Try again."],
-      analysis_blocked:['아직 시작할 수 없는 분석이 있다. AI에 보낼 글 아래에 막힌 이유가 나온다.','Some analysis needs attention. Check collection, code settings, and AI proposals in the existing request instructions.'],
       timeout:["시간이 지나 분석이 멈췄다. 다시 시작하면 남은 분석을 이어간다.","Analysis ran out of time. Restart to finish the remaining work."],
       task_limit:["한 번에 분석할 수 있는 양을 다 썼다. 다시 시작하면 남은 분석을 이어간다.","This run reached its limit. Restart to finish the remaining work."],
       result_read_failed:['저장한 결과를 읽지 못했다. 「계정·상태 다시 확인」에서 다시 읽을 수 있다.','Could not read saved results. Click Check account and status.'],
       worker_start_failed:["분석을 시작하지 못했다. 분석 재시도 필요.","Couldn't start analysis. Try again."]
     };
+    // The blocked reason is the plain cause (briefing.request, project.locked); show it here, not elsewhere.
+    if (code === 'analysis_blocked') return text('분석을 시작하지 못했다.','Could not start the analysis.')+' '+errorReason(String(value?.message ?? value?.error?.message ?? value).replace(/^Some analysis is blocked: /,''));
     return messages[code] ? text(...messages[code]) : text("분석을 시작하지 못했다. 글을 복사하면 AI 채팅에서 분석을 맡길 수 있다.","Couldn't start analysis. Check again or copy the message into your AI chat.");
   }
   const stateLabel = () => run?.cancel_requested && active() ? text('취소 중…','Cancelling…') : ({

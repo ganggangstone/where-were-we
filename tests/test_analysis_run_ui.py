@@ -37,6 +37,7 @@ const $ = id => elements[id] || null;
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const PLAN_NAMES = {analysis:'상세 지도',system:'서비스 전체 보기'};
 const connectionDisplayName = id => 'Repository '+id;
+const errorReason = raw => String(raw).trim();  // index.html cleans the raw line; here only its placement matters
 const analysisButtonText = () => AnalysisRun.stateLabel();
 elements.insp.querySelectorAll=selector=>{
  const unit=/^\[data-(unit-[a-z]+)\]$/.exec(selector);
@@ -205,6 +206,14 @@ assert(!$('renewFullAnalysis') && html.includes('Analyze · 4 calls'),'One start
 await $('startFullAnalysis').onclick();await flush();
 const intent=calls.find(c=>c.command==='analysis_run_start').args.scope.intent;
 assert(!('max_calls' in intent) && !('renew' in intent),'The start sends no cap');
+""")
+
+    def test_a_blocked_run_names_its_reason_in_the_panel(self):
+        self.check_js(r"""
+S.analysisChoice={task:'briefing_request'};status=runRecord('failed',{intent:{task:'briefing',targets:[]},tasks:[],current_task:null,
+ error:{code:'analysis_blocked',message:'Some analysis is blocked: This project is already being updated; try again after it finishes'}});
+await open();await AnalysisRun.check();await flush();
+assert($('insp').innerHTML.includes('Could not start the analysis. This project is already being updated'),'The blocked reason is in the panel: '+$('insp').innerHTML);
 """)
 
     def test_a_completed_run_with_unread_parts_says_so(self):
