@@ -156,6 +156,14 @@ class FullRun(unittest.TestCase):
         self.assertEqual((again,job['announced']['total'],done['state']),([],0,'completed'))
         self.assertEqual(self.board()['repositories'][0]['units'],rows)
 
+    def test_a_refresh_holding_the_project_fails_a_full_run_as_busy(self):
+        import fcntl
+        job=analysis_run.prepare('demo',lang='en',repository='service',intent={'task':'full','targets':[]})
+        with (analysis_run.store.home('demo')/'.project.lock').open('a') as held,patch.object(analysis_run.store,'LOCK_WAIT',.1):
+            fcntl.flock(held,fcntl.LOCK_EX)
+            done=analysis_run.run(job['id'],self.executor([]))
+        self.assertEqual((done['state'],done['error']['code']),('failed','project_busy'))
+
     def test_a_short_project_read_by_another_process_does_not_empty_the_pins_of_a_press(self):
         # The board's own reads take the project lock for a moment; a press made during one must still pin the code and start.
         import fcntl,threading,time

@@ -63,6 +63,7 @@ const AnalysisRun = (() => {
       CLI_FAILED:['Claude Code가 분석을 시작하지 못했다. 로그인, 인터넷 연결, 사용 한도 확인 필요.','Claude Code failed. Check sign-in, connection, and subscription limits, then retry.'],
       interrupted:["분석이 멈췄다. 다시 시작하면 지금 코드로 남은 분석을 이어간다.","Analysis stopped. Restart to finish analyzing the current code."],
       pins_changed:["코드나 설정이 바뀌었다. 새로고침하면 지금 코드로 분석할 수 있다.","The code or settings changed. Refresh, then start a new analysis."],
+      project_busy:["다른 새로고침이나 저장이 진행 중이라 분석을 멈췄다. 끝난 뒤 다시 시작하면 남은 분석을 이어간다.","Another refresh or save was updating this code, so analysis stopped. Restart after it finishes to continue."],
       source_unavailable:["분석할 저장소를 읽지 못했다. 연결 설정에서 코드 위치 확인 필요.","Couldn't read the selected code. Check its connection, then retry."],
       source_too_large:['추가로 읽을 코드가 한 번에 보낼 수 있는 양보다 많다. 저장한 결과는 남아 있다.','Additional analysis context could not fit one bounded input. Saved results are retained.'],
       already_running:['이 저장소의 분석을 준비하고 있거나 이미 시작했다. 분석 상태를 다시 확인할 수 있다.','Analysis is already prepared or running for this code. Check its status again.'],

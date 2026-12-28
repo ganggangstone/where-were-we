@@ -431,7 +431,7 @@ def _plan(value):
     if chosen=='overview':
         finished={t['repository'] for t in value.get('completed_tasks',[])}
         target=next(iter(intent['targets']),None)
-        if target and target['repository'] not in plan['pins']:raise ValueError('Unknown or unavailable target repository')
+        if target and target['repository'] not in plan['pins']:_busy(plan);raise ValueError('Unknown or unavailable target repository')
         plan['tasks']=[{'repository':rid,'task':'overview',**({'target':target['target']} if target else {}),**pin}
                        for rid,pin in plan['pins'].items() if rid not in finished and (not target or target['repository']==rid)]
         plan['blocked']=[t for t in plan['blocked'] if t['task']=='analysis' and (not target or t['repository']==target['repository'])]
@@ -442,7 +442,7 @@ def _plan(value):
         full['blocked']=[t for t in full['blocked'] if t['task']=='briefing']
         return full
     targets=intent['targets'];repos={t['repository'] for t in targets} if targets else set(plan['pins'])
-    if repos-set(plan['pins'])-{t['repository'] for t in plan['skipped']}:raise ValueError('Unknown or unavailable target repository')
+    if repos-set(plan['pins'])-{t['repository'] for t in plan['skipped']}:_busy(plan);raise ValueError('Unknown or unavailable target repository')
     # A detail reads the local map of the pinned commit.
     plan['tasks']=[]
     plan['blocked']=[t for t in plan['blocked'] if t['repository'] in repos and t['task']=='analysis']
@@ -470,15 +470,23 @@ def _plan(value):
             plan['tasks'].append({'repository':rid,'task':chosen,'target':selected,'before':{k:results.get(k) for k in missing},**pin})
     return plan
 
+def _busy(plan):
+    """A repository dropped from the pins because a refresh or update holds the project: say so, not that the code changed."""
+    reason=next((str(t['reason']) for t in plan['blocked'] if str(t.get('reason','')).startswith(BUSY)),None)
+    if reason:raise RunError('project_busy',reason)
+
 def _check_pins(value, plan):
     if plan['pins'] != value['pins']:
+        _busy(plan)
         raise RunError('pins_changed','Code, repository configuration or collected evidence changed. Start a new analysis')
 
 CALL_KINDS=('rules','labeling','structure','unit')
 
-def _full_scope(value,defer=False):
-    """Pins, unit catalogs, summaries and missing reading rules of every repository of a full analysis. No AI."""
+def _full_scope(value,defer=False,running=False):
+    """Pins, unit catalogs, summaries and missing reading rules of every repository of a full analysis. No AI.
+    running: a started run, which fails with the busy reason when a refresh holds the project."""
     contexts={};plan=ai_extract.plan(value['project'],value['branch'],value['lang'],value['repository'],overview=True,light=True,contexts=contexts)
+    if running:_busy(plan)
     out={}
     for rid,pin in plan['pins'].items():
         context=contexts[rid];conf,raw,_,head=context
@@ -641,7 +649,7 @@ def _gap(rid,part,reason):
 def _run_full(run_id,executor,cancelled):
     """Reading rules, then labels and structure from the summary; each answer is saved as it arrives."""
     value=read(run_id);history=[r for r in _runs() if r['id']!=run_id and all(r[k]==value[k] for k in ('project','branch','lang'))]
-    scopes=_full_scope(value)
+    scopes=_full_scope(value,running=True)
     if {rid:s['pin'] for rid,s in scopes.items()}!=value['pins']:raise RunError('pins_changed','The code changed after the analysis was prepared; start again')
     for rid,scope in scopes.items():
         if scope['missing']:
@@ -653,7 +661,7 @@ def _run_full(run_id,executor,cancelled):
                 if not rule:_update(run_id,_gap(rid,'rules:'+name,'No valid reading rules; the connections of these files were not read'))
                 else:saved_rule=True
             if saved_rule:store.refresh_project(value['project'],rid,keep_changes=True)  # the snapshot (확인 범위) reads the rules too; local only, no AI
-            _INDEXES.clear();scope.update(_full_scope({**value,'repository':rid})[rid])
+            _INDEXES.clear();scope.update(_full_scope({**value,'repository':rid},running=True)[rid])
         else:
             # Rules saved by an earlier run (or another project) leave this snapshot's index unread by them until a refresh; local only, no AI.
             _,raw,_,_=ai_extract.context(value['project'],rid,value['branch'])

@@ -82,6 +82,15 @@ class AnalysisRun(unittest.TestCase):
         done=analysis_run.run(again['id'],fake)
         self.assertEqual(done['state'],'completed',done.get('error'));self.assertEqual(len(calls),1)
 
+    def test_a_refresh_holding_the_project_fails_the_run_as_busy_not_as_changed_code(self):
+        import fcntl
+        self.seed_map();value=self.steps()
+        with (project.home('demo')/'.project.lock').open('a') as held,patch.object(project,'LOCK_WAIT',.1):
+            fcntl.flock(held,fcntl.LOCK_EX)  # what a refresh in another process holds for minutes
+            done=analysis_run.run(value['id'],self.fake)
+        self.assertEqual((done['state'],done['error']['code']),('failed','project_busy'))
+        self.assertIn('already being updated',done['error']['message'])
+
     def test_cli_prepare_preserves_selected_intent_and_overview_keeps_proven_details(self):
         import subprocess
         self.seed_map()
