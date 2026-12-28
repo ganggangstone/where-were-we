@@ -82,6 +82,18 @@ class AnalysisRun(unittest.TestCase):
         done=analysis_run.run(again['id'],fake)
         self.assertEqual(done['state'],'completed',done.get('error'));self.assertEqual(len(calls),1)
 
+    def test_preparing_deletes_only_old_ended_runs_without_saved_results(self):
+        scope={'project':'demo','repository':'','branch':'dev','lang':'en','intent':{'task':'full','targets':[]}}
+        def ended(n,state='failed',**fields):
+            value=analysis_run._new_record(scope,state=state,**fields);value['created_at']='2026-01-01T00:00:%02d'%n
+            return analysis_run.store.atomic(analysis_run.path(value['id']),value) or value['id']
+        kept=ended(0,'cancelled',labels={'service':{'parts':{}}})
+        done=ended(1,'completed');empty=[ended(n) for n in range(2,62)]
+        self.seed_map();self.steps()
+        left={p.stem for p in analysis_run.root().glob('*.json')}
+        self.assertTrue({kept,done}<=left)
+        self.assertEqual([i for i in empty if i in left],empty[-50:])
+
     def test_a_refresh_holding_the_project_fails_the_run_as_busy_not_as_changed_code(self):
         import fcntl
         self.seed_map();value=self.steps()

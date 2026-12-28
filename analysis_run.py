@@ -742,11 +742,28 @@ def _prepare_full(scope,history):
     value['announced']['total']=sum(value['announced'][k] for k in CALL_KINDS)
     return value
 
+KEEP_RUNS=50  # the newest ended runs always kept
+RESULT_KEYS=('labels','gaps','overviews','scope_overviews','unit_overviews','unit_failures','program_observations','partial_results')
+def _prune_runs(history):
+    """Delete failed or cancelled run records that hold no saved result, past the newest KEEP_RUNS ended runs and the newest
+    run of each scope (what status shows). Saved results (labels, explanations, failures the board shows) live in run records,
+    so a record with any of them stays. Called under the registry lock."""
+    ended=sorted((r for r in history if r['state'] in TERMINAL),key=lambda r:r['created_at'],reverse=True)
+    keep={r['id'] for r in ended[:KEEP_RUNS]};latest=set()
+    for r in ended:
+        key=tuple(r.get(k) for k in ('project','repository','branch','lang'))
+        if key not in latest:latest.add(key);keep.add(r['id'])
+    for r in ended:
+        if r['id'] in keep or r['state'] not in ('failed','cancelled') or any(r.get(k) for k in RESULT_KEYS):continue
+        record=path(r['id'])
+        for file in (record,record.with_suffix('.progress'),root()/(r['id']+'.worker.lock')):file.unlink(missing_ok=True)
+
 def prepare(project, branch='dev', lang='ko', repository='', launch_intended=False, intent=None, resume_from=None, expected_pins=None):
     scope = _scope(project,repository,branch,lang)
     scope['intent']=_intent(intent,scope['repository'])
     with locked():
         history=_runs()
+        _prune_runs(history)
         for current in history:
             if current['state'] in ACTIVE and current['project']==project:
                 raise RunError('already_running','Analysis is already prepared or running for this code. Continue or cancel that run')
