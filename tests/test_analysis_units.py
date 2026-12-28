@@ -164,6 +164,15 @@ class FullRun(unittest.TestCase):
             done=analysis_run.run(job['id'],self.executor([]))
         self.assertEqual((done['state'],done['error']['code']),('failed','project_busy'))
 
+    def test_progress_names_why_the_unit_board_is_missing(self):
+        job=analysis_run.prepare('demo',lang='en',repository='service',intent={'task':'full','targets':[]})
+        analysis_run._BOARD.clear()
+        with patch.object(analysis_run,'unit_board',side_effect=ValueError('Refresh the local structure before analyzing every unit')):
+            analysis_run.write(analysis_run.read(job['id']))
+        progress=analysis_run.status(job['id'],view='progress')
+        self.assertNotIn('unit_board',progress)
+        self.assertEqual(progress['board_error'],{'type':'ValueError','message':'Refresh the local structure before analyzing every unit'})
+
     def test_a_short_project_read_by_another_process_does_not_empty_the_pins_of_a_press(self):
         # The board's own reads take the project lock for a moment; a press made during one must still pin the code and start.
         import fcntl,threading,time

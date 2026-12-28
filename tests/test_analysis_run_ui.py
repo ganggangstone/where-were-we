@@ -439,6 +439,16 @@ AnalysisRun.bind();$('refreshForUnits').onclick();assert(refreshed===1,'The acti
 assert(!calls.some(c=>['analysis_run_start','analysis_request'].includes(c.command)),'Refreshing never starts AI work');
 """)
 
+    def test_a_run_without_its_board_says_why_in_one_line(self):
+        self.check_js(self.BOARD + r"""
+status={...runRecord('running'),intent:{task:'full',targets:[]},repository:'',board_error:{type:'ValueError',message:'Refresh the local structure before analyzing every unit'}};
+await open();await AnalysisRun.check();await flush();
+assert($('insp').innerHTML.includes("Couldn't load this run's unit board. Refresh the local structure before analyzing every unit"),'The missing board names its reason');
+assert($('insp').innerHTML.split("Couldn't load this run's unit board").length===2,'One line');
+S.lang='ko';status.lang=S.lang;AnalysisRun.syncScope();await AnalysisRun.check();await flush();
+assert($('insp').innerHTML.includes('이번 분석의 단위 보드를 읽지 못했다. Refresh the local structure'),'Korean wording');
+""")
+
     def test_board_loads_on_first_open_before_the_account_answers_and_when_the_window_shows(self):
         self.check_js(self.BOARD + r"""
 serve();status=null;let answer;native=(command,args)=>command==='analysis_providers'?new Promise(r=>answer=r):command==='analysis_run_status'&&args.view==='units'?unitBoard():undefined;

@@ -518,7 +518,7 @@ const AnalysisRun = (() => {
         const known=quick.length?` ${text('추적 파일 '+files+'개 · 제외 '+skipped+'개 · 커밋 '+quick[0].commit.slice(0,8),'Tracked files '+files+' · excluded '+skipped+' · code '+quick[0].commit.slice(0,8))}`:'';
         return `<section class="sect unit-board" data-unit-board="loading" aria-busy="true"><p class="s" role="status">${text("함께 쓰는 파일을 찾는 중…","Finding files that work together\u2026")}${esc(known)}</p></section>`;
       }
-      if(!boardError)return '';
+      if(!boardError)return fullRun() && run.board_error?`<section class="sect unit-board" data-unit-board="error"><p class="s" role="status">${text('이번 분석의 단위 보드를 읽지 못했다.',"Couldn't load this run's unit board.")} ${esc(errorReason(run.board_error.message))}</p></section>`:'';
       const refresh=/\bRefresh\b/.test(String(boardError?.message || boardError));
       return `<section class="sect unit-board" data-unit-board="error"><p class="s">${refresh?text("새로고침하면 함께 쓰는 파일을 다시 찾는다.","Refresh to find files that work together."):text("파일 묶음을 읽지 못했다.","Couldn't load the file groups.")}</p>${refresh?`<button class="btn primary" type="button" id="refreshForUnits">${text('새로고침하고 단위 계산','Refresh and calculate units')}</button>`:''}</section>`;
     }

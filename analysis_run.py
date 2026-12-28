@@ -110,7 +110,9 @@ def _progress(value,board=None):
             if board is None:board=cached[1] if cached and cached[0]==inputs else unit_board(value['project'],value['repository'],value['branch'],value['lang'],run=value)
             _BOARD.clear();_BOARD[value.get('id')]=(inputs,board)
             result['unit_board']={**board,'announced':value.get('announced'),'used':(value.get('input_stats') or {}).get('by_kind',{})}
-        except (ValueError,RunError,*ai_extract.READ_ERRORS):pass
+        except (ValueError,RunError,*ai_extract.READ_ERRORS) as error:
+            # Named as _seal names it, so the progress view says why the board is missing.
+            result['board_error']={'type':type(error).__name__,'message':str(error)[:300]}
     completed=value.get('completed_tasks',[])
     tasks=value.get('tasks',[])
     if value.get('intent',{}).get('task')=='resources':
