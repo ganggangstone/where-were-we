@@ -8,6 +8,7 @@ check_same.js 가 같은 지도에서 두 쪽의 숫자(화면별 서버 요청 
 """
 import fnmatch, functools, json, os, re, shlex, sys
 from collections import defaultdict
+from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.environ.get("WHERE_WERE_WE_ROOT") or os.path.expanduser("~/.where-were-we")
@@ -86,7 +87,7 @@ def _read(project, name):
     if projects_module.config(project):
         return projects_module.read_bundle(project,briefings=False).get(name)
     p = os.path.join(ROOT, project, name + ".json")  # a collection stage reads its own folder
-    return json.load(open(p)) if os.path.exists(p) else None
+    return projects_module.read(Path(p))
 
 
 class Map:
@@ -409,7 +410,7 @@ INVENTORY_PATH_BYTES = 1024 * 1024
 
 
 def tree_inventory(entries, commit):
-    from analysis_run import _secret
+    from source_signals import secret as _secret
     folders = defaultdict(int)
     paths = []
     path_bytes = 0

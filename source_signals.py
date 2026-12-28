@@ -33,6 +33,23 @@ def digest():
         return hashlib.sha1(handle.read()).hexdigest()
 
 
+def secret(file):
+    """Credential-like file names that are never read, listed or sent."""
+    name=PurePosixPath(file).name.lower()
+    return ((name.startswith('.env') and not name.endswith(('.example','.sample','.template')))
+            or name in ('credentials','credentials.json','credentials.toml','id_rsa','id_ed25519','.npmrc','.pypirc',
+                        '.git-credentials','.netrc','_netrc','auth.json','oauth.json','tokens.json','secrets.json',
+                        'secrets.yml','secrets.yaml','application_default_credentials.json','service-account.json',
+                        'service_account.json')
+            or any(part in ('.ssh','.aws') for part in PurePosixPath(file).parts)
+            or file.endswith('/.docker/config.json') or file=='.docker/config.json'
+            or name.endswith(('.pem','.key','.p12','.pfx','.jks','.keystore','.kdbx','.mobileprovision')))
+
+BINARY_SUFFIXES={'.png','.jpg','.jpeg','.gif','.webp','.avif','.ico','.icns','.woff','.woff2','.ttf','.otf','.eot',
+                 '.pdf','.zip','.gz','.bz2','.xz','.7z','.tar','.mp4','.mov','.mp3','.wav','.wasm','.exe','.dll',
+                 '.so','.dylib','.pyc','.db','.sqlite'}
+
+
 BEFORE = 2          # lines kept before a signal line (decorators, section headers)
 AFTER = 5           # lines kept after it (the handler name, the call arguments)
 MAX_WINDOW_LINES = 600   # per file; a file past it is marked truncated, never silently cut

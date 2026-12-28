@@ -1032,20 +1032,8 @@ def _git(repo,*args, text=False):
     except (subprocess.SubprocessError,OSError):
         raise RunError('source_unavailable','The pinned source could not be read; reconnect code and start again') from None
 
-def _secret(file):
-    name=PurePosixPath(file).name.lower()
-    return ((name.startswith('.env') and not name.endswith(('.example','.sample','.template')))
-            or name in ('credentials','credentials.json','credentials.toml','id_rsa','id_ed25519','.npmrc','.pypirc',
-                        '.git-credentials','.netrc','_netrc','auth.json','oauth.json','tokens.json','secrets.json',
-                        'secrets.yml','secrets.yaml','application_default_credentials.json','service-account.json',
-                        'service_account.json')
-            or any(part in ('.ssh','.aws') for part in PurePosixPath(file).parts)
-            or file.endswith('/.docker/config.json') or file=='.docker/config.json'
-            or name.endswith(('.pem','.key','.p12','.pfx','.jks','.keystore','.kdbx','.mobileprovision')))
-
-BINARY_SUFFIXES={'.png','.jpg','.jpeg','.gif','.webp','.avif','.ico','.icns','.woff','.woff2','.ttf','.otf','.eot',
-                 '.pdf','.zip','.gz','.bz2','.xz','.7z','.tar','.mp4','.mov','.mp3','.wav','.wasm','.exe','.dll',
-                 '.so','.dylib','.pyc','.db','.sqlite'}
+_secret=source_signals.secret
+BINARY_SUFFIXES=source_signals.BINARY_SUFFIXES
 
 def _checkpoint(cancelled=None,deadline=None):
     if cancelled and cancelled(): raise Cancelled()
