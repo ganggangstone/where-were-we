@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
 import time
 import shutil
 import subprocess
@@ -45,7 +46,7 @@ def atomic(path, value):
     finally:
         if os.path.exists(temp):os.unlink(temp)
 
-_HELD=set()
+_HELD=set()  # (thread, project root) pairs: the MCP server runs tools in threads, and only the holding thread may skip the lock
 LOCK_WAIT=3  # seconds a lock request waits for another holder before it reports the project busy
 @contextmanager
 def locked(name):
@@ -58,9 +59,9 @@ def locked(name):
             except BlockingIOError:
                 if time.monotonic()>=until:raise ValueError('This project is already being updated; try again after it finishes')
                 time.sleep(.05)
-        _HELD.add(root)
+        held=(threading.get_ident(),root);_HELD.add(held)
         try:yield
-        finally:_HELD.discard(root);fcntl.flock(stream,fcntl.LOCK_UN)
+        finally:_HELD.discard(held);fcntl.flock(stream,fcntl.LOCK_UN)
 
 def config(name):
     migrate(name)
@@ -76,7 +77,7 @@ def migrate(name):
     root=home(name)
     # A collection stage folder holds one repository's files by design.
     if os.environ.get('WHERE_WERE_WE_COLLECTION_STAGE') or not any((root/(key+'.json')).exists() for key in NAMES):return
-    with nullcontext() if root in _HELD else locked(name):  # an update that holds the lock migrates inside it
+    with nullcontext() if (threading.get_ident(),root) in _HELD else locked(name):  # an update that holds the lock migrates inside it
         if not (root/'project.json').exists():
             raw={key:read(root/(key+'.json')) for key in NAMES}
             m=raw['dev'] or raw['main']

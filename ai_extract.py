@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import mapcore
 import project
@@ -43,12 +44,14 @@ def screen_id(s):return 's:'+digest(s.get('path'))[:16]
 def handler(r):return str(r.get('file'))+'::'+str(r.get('function'))
 
 _PINNED={}  # (repository, commit) -> {'files': tracked paths, 'text': {path: git show output}}; a commit never changes
+_PINNED_LOCK=threading.Lock()  # MCP tools run in threads: another thread's clear() must not fall between the insert and the read
 def _pinned(repo,commit):
     key=(repo,commit)
-    if key not in _PINNED:
-        if len(_PINNED)>=4:_PINNED.clear()
-        _PINNED[key]={'files':frozenset(git(repo,'ls-tree','-rz','--name-only',commit).rstrip('\0').split('\0')),'text':{}}
-    return _PINNED[key]
+    with _PINNED_LOCK:
+        if key not in _PINNED:
+            if len(_PINNED)>=4:_PINNED.clear()
+            _PINNED[key]={'files':frozenset(git(repo,'ls-tree','-rz','--name-only',commit).rstrip('\0').split('\0')),'text':{}}
+        return _PINNED[key]
 def shown(repo,commit,file):
     """git show of one file at a commit, read once per process."""
     text=_pinned(repo,commit)['text']
