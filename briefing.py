@@ -37,9 +37,10 @@ def freeze(status,entry,commits,bases):
 
 def stored(name):return store.read(store.home(name)/'briefing.json',{'results':{}})
 def key(repository,branch,lang):return json.dumps([repository,branch,lang])
-def context(name,repository,branch):
+def context(name,repository,branch,read=None):
+    """read, when given, is the (config, states, raw bundles by repository ID) a caller already read."""
     if branch not in ('dev','main'):raise ValueError('Choose dev or main')
-    conf=store.config(name);state=store.states(name)
+    conf,state,raws=read or (store.config(name),store.states(name),None)
     if not conf:raise ValueError('Configure a project first')
     repos=[r for r in conf['repositories'] if not repository or r['id']==repository]
     if not repos:raise ValueError('Unknown repository')
@@ -50,7 +51,7 @@ def context(name,repository,branch):
         sources[sid]={'text':text,'url':url if isinstance(url,str) and re.fullmatch(r'https://github\.com/[^/\s]+/[^/\s]+/(pull|issues)/[0-9]+',url) else None,'kind':kind,'repository':rid}
     for repo in repos:
         rid=repo['id'];health=state.get(rid,{})
-        raw=store.raw_bundle(store.repository_folder(name,repo,state))
+        raw=raws[rid] if raws is not None else store.raw_bundle(store.repository_folder(name,repo,state))
         result=(raw.get('changes') or {}).get('last_result') or {}
         evidence=result.get('evidence');window=(evidence or {}).get('commits',{}).get(branch)
         row={'id':rid,'configuration':store.fingerprint(repo),'since':result.get('since'),'at':result.get('at'),
@@ -202,10 +203,10 @@ def view(name,repository='',branch='dev',lang='ko',ctx=None,results=None):
         if other:value['earlier']=max(other,key=lambda r:r.get('generated_at',''))
     return value
 
-def project_views(name,repository=''):
+def project_views(name,repository='',read=None):
     results=stored(name)['results']
     def both(branch):
-        ctx=context(name,repository,branch)
+        ctx=context(name,repository,branch,read)
         return {lang:view(name,repository,branch,lang,ctx,results) for lang in ('ko','en')}
     return {branch:both(branch) for branch in ('dev','main')}
 

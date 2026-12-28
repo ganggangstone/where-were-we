@@ -717,7 +717,7 @@ def read_bundle(name, repository='', branch='dev', briefings=True):
     for role in ('dev','main'):
         detail=result if role==branch else _compose(name,conf,state,raws,repository,role)
         result['branch_details'][role]={key:detail.get(key) for key in DETAILS}
-    if briefings:result['briefings']=__import__('briefing').project_views(name,repository)
+    if briefings:result['briefings']=__import__('briefing').project_views(name,repository,(conf,state,raws))
     return result
 
 def child_environment(root,repo,refresh=False):
