@@ -1,6 +1,7 @@
 """Multi-repository behavior uses synthetic snapshots and temporary homes only."""
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -1059,6 +1060,18 @@ class Recovery(TemporaryProject):
             with self.assertRaises(OSError):project.publish('studio','m',{'dev':sample('/demo/m','new')},{})
         self.assertEqual(project.states('studio')['m']['generation'],before)
         self.assertEqual(project.read_bundle('studio')['dev']['screens'][0]['source_path'],'/settings')
+
+    def test_a_failed_refresh_saves_and_shows_its_reason_without_credentials(self):
+        self.init()
+        stderr=('noise\n'*500+'\n\nfatal: unable to access \'https://someone:ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123@github.com/o/r.git/\'\n'
+                'token github_pat_11ABCDEFGHIJ0123456789_abcdefghijklmnopqrstu and x-access-token:sekret-value\n\n')
+        failed=subprocess.CompletedProcess([],1,'',stderr)
+        with patch.object(project.subprocess,'run',return_value=failed):message=project.refresh_project('studio')
+        saved=project.states('studio')['m']['error'];shown=project.read_bundle('studio')['project']['repositories'][0]['error']
+        for text in (saved,shown,message):
+            self.assertIn('fatal: unable to access',text)
+            for secret in ('ghp_ABCDEFGHIJ','github_pat_11','sekret-value','someone:'):self.assertNotIn(secret,text)
+        self.assertLessEqual(len(saved),1600);self.assertNotIn('\n\n',saved)
 
     def test_publish_keeps_only_the_newest_snapshot_generations(self):
         self.init()

@@ -307,8 +307,19 @@ def publish(name,rid,bundle,meta):
         if rid not in {r['id'] for r in (config(name) or {}).get('repositories',[])}:raise ValueError('Unknown repository')
         _publish(name,rid,bundle,meta)
 
+FAILURE_CHARS=1600  # the end of a collection child's output kept as its failure reason
+_SECRETS=((re.compile(r'\b([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@'),r'\1***@'),  # user:token@ in a URL
+          (re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})'),'***'),
+          (re.compile(r'(?i)\b(x-access-token:)[^@\s]+'),r'\1***'),
+          (re.compile(r'(?i)\b(authorization:\s*(?:bearer|token|basic)\s+)\S+'),r'\1***'))
+def failure_text(text):
+    """A failure reason safe to save and show: credentials masked first, then only the last non-blank lines that fit FAILURE_CHARS."""
+    text='\n'.join(line.rstrip() for line in str(text).splitlines() if line.strip())
+    for pattern,replacement in _SECRETS:text=pattern.sub(replacement,text)
+    return text[-FAILURE_CHARS:]
+
 def _failed(name,rid,error):
-    state=states(name);state[rid]={**state.get(rid,{}),'last_attempt':now(),'error':str(error),'in_progress':False}
+    state=states(name);state[rid]={**state.get(rid,{}),'last_attempt':now(),'error':failure_text(error),'in_progress':False}
     atomic(home(name)/'repository-state.json',state)
 
 def failed(name,rid,error):
@@ -754,7 +765,7 @@ def _transaction(name,repo,command, reset=False, keep_changes=False):
                 (stage/(key+'.json')).unlink(missing_ok=True)
         result=subprocess.run(mapcore.python_command(Path(__file__).with_name(command[0]),repo['id'],*command[1:]),
             env=child_environment(childroot,repo,refresh=command[0]=='refresh.py',keep_changes=keep_changes),capture_output=True,text=True,timeout=1800)
-        if result.returncode:raise ValueError((result.stderr or result.stdout)[-1600:] or 'Collection failed')
+        if result.returncode:raise ValueError(failure_text(result.stderr or result.stdout) or 'Collection failed')
         _publish(name,repo['id'],raw_bundle(stage),{'fingerprint':fingerprint(repo)} if command[0]=='refresh.py' else {},collection=command[0]=='refresh.py')
         return result.stdout
 
@@ -777,7 +788,7 @@ def refresh_project(name, repository='', since='7', keep_changes=False):
                 _transaction(name,repo,['refresh.py',repo['path'],since],reset=old.get('fingerprint')!=fingerprint(repo),keep_changes=keep_changes)
                 messages.append(repo['id']+': refreshed')
             except Exception as error:
-                _failed(name,repo['id'],str(error));messages.append(repo['id']+': FAILED: '+str(error))
+                _failed(name,repo['id'],str(error));messages.append(repo['id']+': FAILED: '+failure_text(error))
         return '\n'.join(messages)
 
 def selected_repository(name,rid=''):
