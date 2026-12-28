@@ -24,6 +24,7 @@ STATUS_LISTS = ('open_prs','merged_prs','branches','worktrees','issues','overlap
 
 def now():return datetime.now(timezone.utc).isoformat()
 def digest(value):return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+def same(a,b):return bool(a and b) and (str(a).startswith(str(b)) or str(b).startswith(str(a)))  # one commit, short or full
 def home(name):
     import mapcore
     if not isinstance(name,str) or not name or name in ('.','..') or any(x in name for x in ('/','\\','\x00')):
@@ -326,8 +327,7 @@ def analysis_results(raw,branch):
         return {'version':digest(stamp),
                 'commit':value.get('commit'),'generated_at':value.get('generated_at'),'language':value.get('language'),'configuration':value.get('configuration'),
                 'stale':bool(value.get('stale') or worded and (value.get('wording')!=mapcore.WORDING or value.get('steps_wording',1)!=mapcore.STEPS_WORDING) or (current.get('analysis') or {}).get('stale') or
-                             value.get('commit') and current.get('commit') and not
-                             (str(value['commit']).startswith(current['commit']) or str(current['commit']).startswith(value['commit'])))}
+                             value.get('commit') and current.get('commit') and not same(value['commit'],current['commit']))}
     return {'analysis':metadata((raw.get(branch) or {}).get('analysis')),
             'groups':metadata(selected.get('groups')),
             'system':({**metadata(selected['system.ai']),'proposal':True} if (selected.get('system.ai') or {}).get('source')=='ai' else metadata(selected.get('system'))),

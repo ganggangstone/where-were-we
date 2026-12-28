@@ -329,7 +329,7 @@ class ReviewRequired(ValueError):
     """A changed file could not be classified: the next request reads the whole commit again."""
     def __init__(self,reason,message):super().__init__(message);self.reason=reason
 
-def same(a,b):return bool(a and b) and (str(a).startswith(str(b)) or str(b).startswith(str(a)))
+same=project.same
 def within(file,area,layout):
     return area not in layout or layout[area] is not None and isinstance(file,str) and file.startswith(layout[area].rstrip('/')+'/')
 def layout_filter(data,layout):
