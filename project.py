@@ -479,7 +479,9 @@ def _configured_connections(repositories, raws, role, selected, state):
     return connections
 
 
-def _compose(name, conf, state, raws, repository='', branch='dev'):
+def _compose(name, conf, state, raws, repository='', branch='dev', maps=None):
+    """maps, when given, keeps the four role maps by role: they do not depend on branch, so a second call reuses them."""
+    maps={} if maps is None else maps
     result_metadata={rid:{role:analysis_results(raw,role) for role in ('dev','main')} for rid,raw in raws.items()}
     raws={rid:branch_bundle(raw,branch) for rid,raw in raws.items()}
     selected=[r for r in conf['repositories'] if not repository or r['id']==repository]
@@ -505,6 +507,7 @@ def _compose(name, conf, state, raws, repository='', branch='dev'):
         'flows':{'routes':{}},'system':{'nodes':[],'links':[],'externals':[],'others':[],'unknown':[],'written':'','checked':''},
         'jobs':{'nodes':{}},'changes':{'last_refresh':'','entries':[]}}
     for role in ('dev','main','dev.prev','main.prev'):
+        if role in maps:bundle[role]=maps[role];continue
         result=empty_map();result['repositories']=metadata;result['multi_repo']=True;result['connection_candidates']=[]
         result['cross_repository_connections'] = _configured_connections(conf['repositories'],raws,role,ids,state)
         qualified={r['id']:qualify_map(raws[r['id']].get(role) or (raws[r['id']].get(role.removesuffix('.prev')) if role.endswith('.prev') else None),r,tables) for r in conf['repositories']}
@@ -545,7 +548,7 @@ def _compose(name, conf, state, raws, repository='', branch='dev'):
         result['unresolved_calls']=[u for u in result['unresolved_calls'] if any(f['file']+':'+f['name']==u['api_function'] and any(not c.get('backend') and c.get('path')==u.get('path') for c in f['calls']) for f in result['api_functions'])]
         result['available']=any(raws[rid].get(role) for rid in ids)
         result['commit']=hashlib.sha256(json.dumps({rid:(raws[rid].get(role) or {}).get('commit') for rid in sorted(allids)},sort_keys=True).encode()).hexdigest()[:12]
-        result['ref']=role;bundle[role]=result
+        result['ref']=role;bundle[role]=maps[role]=result
     active=bundle['dev'] if bundle['dev']['available'] else bundle['main'];active_paths={s['path'] for s in active['screens']}
     for repo in conf['repositories']:
         rid=repo['id'];raw=raws[rid];file=lambda x:qfile(rid,x);screen=lambda x:qscreen(rid,x)
@@ -712,10 +715,10 @@ def read_bundle(name, repository='', branch='dev', briefings=True):
     state=states(name)
     raws={r['id']:raw_bundle(repository_folder(name,r,state)) for r in conf['repositories']}
     branch=branch if any(raw.get(branch) for raw in raws.values()) else 'main'
-    result=_compose(name,conf,state,raws,repository,branch)
+    maps={};result=_compose(name,conf,state,raws,repository,branch,maps)
     result['branch_details']={}
     for role in ('dev','main'):
-        detail=result if role==branch else _compose(name,conf,state,raws,repository,role)
+        detail=result if role==branch else _compose(name,conf,state,raws,repository,role,maps)
         result['branch_details'][role]={key:detail.get(key) for key in DETAILS}
     if briefings:result['briefings']=__import__('briefing').project_views(name,repository,(conf,state,raws))
     return result
