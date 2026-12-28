@@ -216,7 +216,7 @@ def unit_quick(project,repository='',branch='dev',lang='ko'):
         repositories.append({'repository':rid,'commit':head,'tracked':len(sizes),'excluded':dict(sorted(reasons.items()))})
     return {'quick':True,'repositories':repositories}
 
-def unit_result(project,repository,branch,lang,target):
+def unit_result(project,repository,branch,lang,target,runs=None):
     """One saved unit explanation, flagged when it was made from older code."""
     scope=_scope(project,repository,branch,lang)
     found=None
@@ -229,7 +229,7 @@ def unit_result(project,repository,branch,lang,target):
         catalog=_unit_catalogs({'project':project,'branch':branch,'lang':lang},{'pins':{rid:plan['pins'][rid]}}).get(rid) or {}
         unit=next((u for u in catalog.get('units',[]) if u['id']==target),None)
         if unit:local={'local':True,'commit':catalog['commit'],'files':unit['files'],'file_count':unit['file_count'],'kinds':dict(collections.Counter(source_signals.kind(f) for f in unit['files']))}
-    for record in sorted(_runs(project=project,lang=lang,branch=branch),key=lambda r:r['created_at']):
+    for record in sorted(_runs(project=project,lang=lang,branch=branch) if runs is None else runs,key=lambda r:r['created_at']):
         if all(record[k]==scope[k] for k in ('project','lang','branch')):
             for store_name in ('scope_overviews','unit_overviews'):
                 if target in (record.get(store_name,{}).get(scope['repository']) or {}):found=record[store_name][scope['repository']][target]
@@ -913,9 +913,11 @@ def status(run_id=None, project=None, repository='', branch='dev', lang='ko',vie
         # Only the run files are read under the lock; the board (git and the local index) is built outside it.
         with locked():runs=_runs(project=project,lang=lang,branch=branch)
         return unit_board(project,repository,branch,lang,runs=runs)
+    if view=='units_quick':return unit_quick(project,repository,branch,lang)  # reads git only, no run file
+    if view=='unit':
+        with locked():runs=_runs(project=project,lang=lang,branch=branch)
+        return unit_result(project,repository,branch,lang,resource,runs=runs)
     with locked():
-        if view=='units_quick':return unit_quick(project,repository,branch,lang)
-        if view=='unit':return unit_result(project,repository,branch,lang,resource)
         if view=='progress':return _read_progress(run_id)
         if view=='resource' and (not isinstance(resource,str) or not resource.startswith('/')):raise ValueError('Choose a resource path')
         if run_id: return _recover(read(run_id))
