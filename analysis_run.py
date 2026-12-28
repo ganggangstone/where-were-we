@@ -485,7 +485,7 @@ def _eligible(repo,commit,paths=None):
     """(file, blob id) of the regular, non-secret, non-binary-suffix files of a pinned commit."""
     entries=[]
     for file,oid in _blobs(repo,commit):
-        if (paths is None or file in paths) and not _secret(file) and PurePosixPath(file).suffix.lower() not in BINARY_SUFFIXES:entries.append((file,oid))
+        if (paths is None or file in paths) and _text_candidate(file):entries.append((file,oid))
     return entries
 
 def _scan(repo,commit,paths=None):
@@ -1037,6 +1037,10 @@ def _git(repo,*args, text=False):
 _secret=source_signals.secret
 BINARY_SUFFIXES=source_signals.BINARY_SUFFIXES
 
+def _text_candidate(file):
+    """Not a credential file and not a binary suffix: a file whose text may be read."""
+    return not _secret(file) and PurePosixPath(file).suffix.lower() not in BINARY_SUFFIXES
+
 def _checkpoint(cancelled=None,deadline=None):
     if cancelled and cancelled(): raise Cancelled()
     if deadline is not None and time.monotonic()>deadline:
@@ -1087,7 +1091,7 @@ def _prefetch(repo,entries,blobs,selected):
         try:file=raw_file.decode('utf-8')
         except UnicodeError:continue
         if oid in blobs or selected is not None and file not in selected:continue
-        if mode in (b'100644',b'100755') and kind==b'blob' and not _secret(file) and PurePosixPath(file).suffix.lower() not in BINARY_SUFFIXES:wanted[oid]=file
+        if mode in (b'100644',b'100755') and kind==b'blob' and _text_candidate(file):wanted[oid]=file
     if len(wanted)<PREFETCH_MIN:return
     rows=[(file,oid) for oid,file in wanted.items()]
     by_file={file:oid for oid,file in wanted.items()}
@@ -1136,7 +1140,7 @@ def _first_files(repo,head,request):
     """Choose inexpensive evidence across directories. Every other file stays queued."""
     files={}
     for path,size in _blobs(repo,head,True):
-        if _secret(path) or PurePosixPath(path).suffix.lower() in BINARY_SUFFIXES:continue
+        if not _text_candidate(path):continue
         files[path]=int(size)
     recheck=ai_extract.files_in(request.get('recheck',[]))
     # Review catalog rows are [id, method/type, path, function, file, source].
@@ -1178,7 +1182,7 @@ def _regular_files(repo,commit):
     if key not in _REGULAR:
         regular=set()
         for file,_ in _blobs(repo,commit):
-            if not _secret(file) and PurePosixPath(file).suffix.lower() not in BINARY_SUFFIXES:regular.add(file)
+            if _text_candidate(file):regular.add(file)
         _REGULAR.clear();_REGULAR[key]=regular
     return _REGULAR[key]
 
