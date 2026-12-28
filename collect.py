@@ -8,7 +8,9 @@
 import json, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mapcore
+import project
 from collections import defaultdict
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 REPO, PROJECT = sys.argv[1], sys.argv[2]
@@ -37,7 +39,6 @@ def github_json(*args,fields):
     result=subprocess.run(command,cwd=REPO,capture_output=True,text=True)
     if result.returncode:
         if os.environ.get('WHERE_WERE_WE_GITHUB'):
-            import project
             sys.exit(str(project.github_error(json.loads(os.environ['WHERE_WERE_WE_GITHUB']),'repository')))
         sys.exit(result.stderr.strip() or 'GitHub collection failed')
     out=result.stdout
@@ -56,7 +57,7 @@ file_screens = defaultdict(set)
 for b in ("dev", "main"):
     p = os.path.join(HOME, f"{b}.json")
     if os.path.exists(p):
-        for f, scr in json.load(open(p)).get("file_screens", {}).items():
+        for f, scr in project.read(Path(p)).get("file_screens", {}).items():
             file_screens[f].update(scr)
 
 
@@ -78,7 +79,6 @@ def common_of(files):
 
 remote_state=os.environ.get('WHERE_WERE_WE_REMOTE_STATUS')
 if remote_state is None:
-    import project
     remote_state='available' if project.github_origin(REPO) else 'not_configured'
 if not PINNED and remote_state!='unavailable' and 'origin' in git('remote').splitlines():
     git("fetch", "-q", "origin")
@@ -171,27 +171,27 @@ def source_at(file):
     return git("show", BASE + ":" + file) if file in _source_files else ""
 
 MAP_PATH = os.path.join(HOME, "dev.json" if REFS.get("dev") else "main.json")
-dev_map = json.load(open(MAP_PATH)) if os.path.exists(MAP_PATH) else None
+dev_map = project.read(Path(MAP_PATH))
 # --- 전체 구조(system.json)의 근거 줄이 지금 코드에 그대로 있는지 대조 ---
 sys_path = os.path.join(HOME, "system.json")
 if os.path.exists(sys_path):
-    system = json.load(open(sys_path)); cache = {}; n = miss = 0
+    system = project.read(Path(sys_path)); cache = {}; n = miss = 0
     def walk(x):
         if isinstance(x, dict):
             yield x
             for v in x.values(): yield from walk(v)
         elif isinstance(x, list):
             for v in x: yield from walk(v)
-    jpath = os.path.join(HOME, "jobs.json"); jobs = json.load(open(jpath)) if os.path.exists(jpath) else None
+    jpath = os.path.join(HOME, "jobs.json"); jobs = project.read(Path(jpath))
     for ev in [*walk(system), *(walk(jobs) if jobs else [])]:
         if "quote" not in ev or ev.get("repo") or not isinstance(ev.get("line"), int): continue  # 다른 저장소의 근거는 대조하지 않는다
         lines = cache.setdefault(ev["file"], source_at(ev["file"]).splitlines())
         ev["ok"] = mapcore.quote_near(lines, ev["line"], ev["quote"], min_len=0)
         n += 1; miss += not ev["ok"]
-    if jobs: json.dump(jobs, open(jpath, "w"), ensure_ascii=False, indent=1)
+    if jobs: project.atomic(Path(jpath), jobs)
     # 서버 말고 DB를 직접 쓰는 프로그램(code 경로가 적힌 상자)이 닿는 테이블. 그 파일들과, 거기서 가져다 쓰는 서버 services 모듈 한 단계에서 모델 이름을 찾는다.
     import re
-    models = (dev_map if dev_map is not None else json.load(open(MAP_PATH))).get("models", {})
+    models = (dev_map if dev_map is not None else json.loads(Path(MAP_PATH).read_text())).get("models", {})
     for node in system["nodes"]:
         if not node.get("code"): continue
         files = [f for c in node["code"] for f in git("ls-tree", "-r", "--name-only", BASE, c).splitlines() if f.endswith(".py")]
@@ -221,7 +221,7 @@ if os.path.exists(sys_path):
             node["copies"].append({"branch": b, "against": ref, "files": files})
         print(f"{node['name']}: 사본 {len(names)}개, 이 저장소 파일과 다른 판 " + ", ".join(f"{c['branch']} {sum(not f['same'] for f in c['files'])}/{len(c['files'])}" for c in node["copies"]))
     system["checked"] = git("rev-parse", "--short=8", BASE).strip()
-    json.dump(system, open(sys_path, "w"), ensure_ascii=False, indent=1)
+    project.atomic(Path(sys_path), system)
     print(f"AI가 적은 것(전체 구조·하는 일)의 근거 {n}줄 대조, 달라진 것 {miss}")
 
 # --- 이슈: 열린 이슈를 화면에 잇는다. PR 이 그 이슈 번호를 적었으면 확정, 이슈 글에 화면 주소·서버 주소·파일 이름이 나오면 후보 ---
@@ -283,6 +283,6 @@ if os.environ.get('WHERE_WERE_WE_REMOTE_REPOSITORY') and remote_state!='not_conf
 out = {"generated_at": NOW.isoformat(), "since": SINCE.isoformat(), "stale_days": STALE_DAYS,
        "merged_prs": merged, "open_prs": open_prs, "issues": issues, "linked_issues":linked_issues, "collection":collection, "branches": branches, "worktrees": worktrees, "overlaps": overlaps}
 os.makedirs(HOME, exist_ok=True)
-json.dump(out, open(os.path.join(HOME, "status.json"), "w"), ensure_ascii=False, indent=1)
+project.atomic(Path(HOME, "status.json"), out)
 print(f"{SINCE.date()} 이후 병합 PR {len(merged)}, 열린 PR {len(open_prs)} (멈춤 {sum(p['stale'] for p in open_prs)}), "
       f"원격 브랜치 {len(branches)} (멈춤 {sum(b['stale'] for b in branches)}), 작업 폴더 {len(worktrees)}, 겹치는 파일 {len(overlaps)}")

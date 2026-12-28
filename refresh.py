@@ -68,7 +68,7 @@ for b in ("dev", "main"):
     ref = PINNED.get(b)
     if not ref: continue
     path = os.path.join(HOME, b + ".json")
-    cur = json.load(open(path)) if os.path.exists(path) else {}
+    cur = project_store.read(Path(path), {})
     have = cur.get("commit")
     now = git("rev-parse", "--short", ref)
     if (cur.get('analysis') or {}).get('source')=='ai':
@@ -96,7 +96,7 @@ for b in ("dev", "main"):
         log += f"origin/{b} ({now}) 그대로\n"
 # --- 설정에서 고른 기준 시각 뒤에 달라진 것 ---
 cpath = os.path.join(HOME, "changes.json")
-ch = json.load(open(cpath)) if os.path.exists(cpath) else {"entries": []}
+ch = project_store.read(Path(cpath), {"entries": []})
 since, since_note = mapcore.since_of(REPO, datetime.fromisoformat(ch['last_refresh']) if ch.get('last_refresh') else None, NOW)
 days = max(int(SINCE), (NOW-since).days+2)
 log += run(os.path.join(HERE, 'collect.py'), REPO, PROJECT, str(days))
@@ -169,5 +169,5 @@ if changed:
 ch["last_refresh"] = NOW.isoformat()
 import briefing
 ch['last_result']={'at':NOW.isoformat(),'since':since.isoformat(),'since_note':since_note,'changed':bool(changed),'scope':'basic','evidence':briefing.freeze(m.status,entry,PINNED,bases),'comparison_keys':comparison_keys}
-json.dump(ch, open(cpath, "w"), ensure_ascii=False, indent=1)
+project_store.atomic(Path(cpath), ch)
 print(log + (f"달라진 것: PR {len(entry['prs'])}, " + ", ".join(f"{b} {v['from']}→{v['to']}" for b, v in entry["branches"].items()) if changed else f"{since_note} 달라진 것 없음"))
