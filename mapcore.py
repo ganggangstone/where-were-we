@@ -107,6 +107,9 @@ class Map:
         self.status = read(project, "status") or {}
         s = self.m.get("screens", [])
         self.by_path = {x["path"]: x for x in s}
+        self.headings = defaultdict(list)  # heading -> desktop screen paths, for label()
+        for x in s:
+            if not x.get("redirect") and not x["path"].startswith("/m/"): self.headings[x.get("heading")].append(x["path"])
         self.fn = {(f["file"], f["name"]): f for f in self.m.get("api_functions", [])}
         self.route_at = {(r["file"], r["line"]): r for r in self.m.get("backend_routes", [])}
         cnt = defaultdict(int)
@@ -144,7 +147,7 @@ class Map:
             return (h or (self.groups.get("names") or {}).get(p) or x.get("source_path", p)) + " [" + x["repository"] + "]"
         if not h:
             return (self.groups.get("names") or {}).get(p) or p
-        same = [y["path"] for y in self.m["screens"] if y.get("heading") == h and not y.get("redirect") and not y["path"].startswith("/m/")]
+        same = self.headings.get(h, [])
         return h + " · " + p if len(same) > 1 and p != min(same, key=len) else h
 
     def group_of(self, p):
