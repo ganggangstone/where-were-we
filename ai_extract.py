@@ -327,6 +327,7 @@ def context(name,repository,branch):
 
 SPARSE=('keep','drop','removed','accounted','full_required')
 _BASIC={};_TREES={}
+_CACHE_LOCK=threading.Lock()  # MCP tools run in threads: another thread's clear() must not fall between the insert and the read
 
 class ReviewRequired(ValueError):
     """A changed file could not be classified: the next request reads the whole commit again."""
@@ -343,10 +344,11 @@ def layout_filter(data,layout):
 def commit_exists(repo,commit):
     return bool(commit) and subprocess.run(['git','-C',repo,'cat-file','-e',str(commit)+'^{commit}'],capture_output=True).returncode==0
 def tree_blobs(repo,commit):
-    if (repo,commit) not in _TREES:
-        if len(_TREES)>16:_TREES.clear()
-        _TREES[(repo,commit)]={path:meta.split()[2] for meta,_,path in (line.partition('\t') for line in git(repo,'ls-tree','-r',commit).splitlines())}
-    return _TREES[(repo,commit)]
+    with _CACHE_LOCK:
+        if (repo,commit) not in _TREES:
+            if len(_TREES)>16:_TREES.clear()
+            _TREES[(repo,commit)]={path:meta.split()[2] for meta,_,path in (line.partition('\t') for line in git(repo,'ls-tree','-r',commit).splitlines())}
+        return _TREES[(repo,commit)]
 def same_tree(repo,old,new):
     if not commit_exists(repo,old):return False
     trees=git(repo,'rev-parse',old+'^{tree}',new+'^{tree}').split()
@@ -367,18 +369,24 @@ def basic_catalog(repo,commit,layout):
     """The existing deterministic collector at this exact commit. Its items stay source basic."""
     key=(repo,commit,json.dumps(layout,sort_keys=True))
     disk=mapcore.cache_key(*key,mapcore.code_digest())
-    if key not in _BASIC and (cached:=mapcore.cache_read('basic',disk)) is not None:_BASIC[key]=cached  # another process already read this commit
-    if key not in _BASIC:
+    # The lock covers only the cache itself: the collector below can take minutes and must not hold up other commits.
+    with _CACHE_LOCK:found=_BASIC.get(key)
+    if found is None and (cached:=mapcore.cache_read('basic',disk)) is not None:  # another process already read this commit
+        found=cached
+        with _CACHE_LOCK:_BASIC[key]=cached
+    if found is None:
         with tempfile.TemporaryDirectory(prefix='where-were-we-basic-') as folder:
             out=Path(folder)/'basic.json'
             env={**os.environ,'WHERE_WERE_WE_LAYOUT':json.dumps(layout),'WHERE_WERE_WE_REFS':json.dumps({'dev':commit,'main':None})}
             done=subprocess.run(mapcore.python_command(str(Path(__file__).with_name('extract.py')),repo,commit,str(out)),capture_output=True,text=True,env=env,timeout=900)
             # An unsupported or unreadable layout is an empty catalog, never a reason to trust an old map.
             value=json.loads(out.read_text()) if not done.returncode and out.exists() else project.empty_map()
-        if len(_BASIC)>8:_BASIC.clear()
-        _BASIC[key]=value
+        with _CACHE_LOCK:
+            if len(_BASIC)>8:_BASIC.clear()
+            _BASIC[key]=value
+        found=value
         if not done.returncode:mapcore.cache_write('basic',disk,value)
-    value=copy.deepcopy(_BASIC[key]);screens_of=value.get('file_screens',{})
+    value=copy.deepcopy(found);screens_of=value.get('file_screens',{})
     for s in value['screens']:s.update(source='basic',id=screen_id(s),dependency_files=sorted(f for f,paths in screens_of.items() if s['path'] in paths))
     for r in value['backend_routes']:r.update(source='basic',id=route_id(r))
     value['backend_routes']=list({r['id']:r for r in reversed(value['backend_routes'])}.values())[::-1]
