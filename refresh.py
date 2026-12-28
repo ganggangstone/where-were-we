@@ -169,5 +169,5 @@ if changed:
 ch["last_refresh"] = NOW.isoformat()
 import briefing
 ch['last_result']={'at':NOW.isoformat(),'since':since.isoformat(),'since_note':since_note,'changed':bool(changed),'scope':'basic','evidence':briefing.freeze(m.status,entry,PINNED,bases),'comparison_keys':comparison_keys}
-project_store.atomic(Path(cpath), ch)
+if os.environ.get('WHERE_WERE_WE_KEEP_CHANGES')!='1':project_store.atomic(Path(cpath), ch)  # an analysis's own refresh keeps the user's comparison baseline
 print(log + (f"달라진 것: PR {len(entry['prs'])}, " + ", ".join(f"{b} {v['from']}→{v['to']}" for b, v in entry["branches"].items()) if changed else f"{since_note} 달라진 것 없음"))

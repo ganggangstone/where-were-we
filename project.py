@@ -735,12 +735,12 @@ def read_bundle(name, repository='', branch='dev', briefings=True):
     if briefings:result['briefings']=__import__('briefing').project_views(name,repository,(conf,state,raws))
     return result
 
-def child_environment(root,repo,refresh=False):
+def child_environment(root,repo,refresh=False,keep_changes=False):
     import mapcore
-    env=dict(refresh_environment(repo) if refresh else github_environment(repo),WHERE_WERE_WE_MANAGED_CODE='1' if repo.get('managed') else '',WHERE_WERE_WE_ROOT=str(root),WHERE_WERE_WE_REFS=json.dumps(repo['refs']),WHERE_WERE_WE_LAYOUT=json.dumps(repo['layout']),WHERE_WERE_WE_SETTINGS=mapcore.settings_path(),WHERE_WERE_WE_COLLECTION_STAGE='1',WHERE_WERE_WE_LANG_RULES=str(__import__('lang_rules').folder()))
+    env=dict(refresh_environment(repo) if refresh else github_environment(repo),WHERE_WERE_WE_KEEP_CHANGES='1' if keep_changes else '',WHERE_WERE_WE_MANAGED_CODE='1' if repo.get('managed') else '',WHERE_WERE_WE_ROOT=str(root),WHERE_WERE_WE_REFS=json.dumps(repo['refs']),WHERE_WERE_WE_LAYOUT=json.dumps(repo['layout']),WHERE_WERE_WE_SETTINGS=mapcore.settings_path(),WHERE_WERE_WE_COLLECTION_STAGE='1',WHERE_WERE_WE_LANG_RULES=str(__import__('lang_rules').folder()))
     return env
 
-def _transaction(name,repo,command, reset=False):
+def _transaction(name,repo,command, reset=False, keep_changes=False):
     import mapcore
     state=states(name);previous=repository_folder(name,repo,state)
     with tempfile.TemporaryDirectory(prefix='.collect-',dir=home(name)) as temp:
@@ -753,12 +753,13 @@ def _transaction(name,repo,command, reset=False):
             for key in ('dev','main','dev.prev','main.prev','status','changes'):
                 (stage/(key+'.json')).unlink(missing_ok=True)
         result=subprocess.run(mapcore.python_command(Path(__file__).with_name(command[0]),repo['id'],*command[1:]),
-            env=child_environment(childroot,repo,refresh=command[0]=='refresh.py'),capture_output=True,text=True,timeout=1800)
+            env=child_environment(childroot,repo,refresh=command[0]=='refresh.py',keep_changes=keep_changes),capture_output=True,text=True,timeout=1800)
         if result.returncode:raise ValueError((result.stderr or result.stdout)[-1600:] or 'Collection failed')
         _publish(name,repo['id'],raw_bundle(stage),{'fingerprint':fingerprint(repo)} if command[0]=='refresh.py' else {},collection=command[0]=='refresh.py')
         return result.stdout
 
-def refresh_project(name, repository='', since='7'):
+def refresh_project(name, repository='', since='7', keep_changes=False):
+    """keep_changes: a refresh an analysis makes for itself; changes.json (last_refresh, the change entries) stays as the user's last refresh left it."""
     with locked(name):
         conf=config(name)
         if not conf:raise ValueError('Configure a project first')
@@ -773,7 +774,7 @@ def refresh_project(name, repository='', since='7'):
                     import connections
                     connections.ensure(name,repo)
                 remember_github(name,repo)
-                _transaction(name,repo,['refresh.py',repo['path'],since],reset=old.get('fingerprint')!=fingerprint(repo))
+                _transaction(name,repo,['refresh.py',repo['path'],since],reset=old.get('fingerprint')!=fingerprint(repo),keep_changes=keep_changes)
                 messages.append(repo['id']+': refreshed')
             except Exception as error:
                 _failed(name,repo['id'],str(error));messages.append(repo['id']+': FAILED: '+str(error))

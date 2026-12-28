@@ -222,6 +222,17 @@ class FullRun(unittest.TestCase):
         self.assertEqual((job['announced']['rules'],done['state']),(0,'completed'))
         self.assertIn('ruby',self.raw()['dev']['structure_index']['coverage']['languages'])
 
+    def test_the_refresh_an_analysis_makes_for_saved_rules_keeps_the_change_baseline(self):
+        for name in ('main','user','order','item'):
+            (self.repo/'app').mkdir(exist_ok=True);(self.repo/f'app/{name}.rb').write_text(f'class {name.title()}\nend\n')
+        self.save_code();analysis_run.lang_rules.save('ruby',lang_rules_test.RUBY)
+        repo=analysis_run.store.config('demo')['repositories'][0];raw=self.raw()
+        raw['changes']={'entries':[],'last_refresh':'2026-01-01T00:00:00+00:00'}
+        analysis_run.store.publish('demo','service',raw,{'fingerprint':analysis_run.store.fingerprint(repo)})
+        job,done=self.analyse([]);self.assertEqual(done['state'],'completed',done.get('error'))
+        self.assertIn('ruby',self.raw()['dev']['structure_index']['coverage']['languages'])  # the analysis did refresh the snapshot
+        self.assertEqual(self.raw()['changes'],{'entries':[],'last_refresh':'2026-01-01T00:00:00+00:00'})
+
     def test_a_finished_run_leaves_nothing_for_the_board_or_the_chat_request(self):
         calls=[];job,done=self.analyse(calls);self.assertEqual(done['state'],'completed')
         # The open panel reads the finished run's own board: its saved labels count, so nothing is left to call.

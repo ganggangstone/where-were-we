@@ -652,14 +652,14 @@ def _run_full(run_id,executor,cancelled):
                 rule,_,_=lang_rules.obtain(name,needed[name],scope['sizes'],show,call)
                 if not rule:_update(run_id,_gap(rid,'rules:'+name,'No valid reading rules; the connections of these files were not read'))
                 else:saved_rule=True
-            if saved_rule:store.refresh_project(value['project'],rid)  # the snapshot (확인 범위) reads the rules too; local only, no AI
+            if saved_rule:store.refresh_project(value['project'],rid,keep_changes=True)  # the snapshot (확인 범위) reads the rules too; local only, no AI
             _INDEXES.clear();scope.update(_full_scope({**value,'repository':rid})[rid])
         else:
             # Rules saved by an earlier run (or another project) leave this snapshot's index unread by them until a refresh; local only, no AI.
             _,raw,_,_=ai_extract.context(value['project'],rid,value['branch'])
             saved=(raw.get(value['branch']) or {}).get('structure_index') or {}
             if saved.get('commit')==scope['pin']['commit'] and (saved.get('rules') or '')!=lang_rules.digest(lang_rules.loaded(lang_rules.needed(scope['files']))):
-                store.refresh_project(value['project'],rid)
+                store.refresh_project(value['project'],rid,keep_changes=True)
         units=scope['catalog']['units'];ref_of={u['id']:i for i,u in enumerate(units)}
         saved,structures=_saved_labels(history,rid)
         labeled=[];structure=None
