@@ -1060,6 +1060,15 @@ class Recovery(TemporaryProject):
         self.assertEqual(project.states('studio')['m']['generation'],before)
         self.assertEqual(project.read_bundle('studio')['dev']['screens'][0]['source_path'],'/settings')
 
+    def test_publish_keeps_only_the_newest_snapshot_generations(self):
+        self.init()
+        for n in range(5):project.publish('studio','m',{'dev':sample('/demo/m','v'+str(n))},{})
+        folders={p.name for p in (self.root/'studio'/'repositories'/'m'/'snapshots').iterdir()}
+        self.assertEqual(len(folders),3)
+        self.assertIn(project.states('studio')['m']['generation'],folders)
+        current=project.repository_folder('studio',project.config('studio')['repositories'][0],project.states('studio'))
+        self.assertEqual(project.raw_bundle(current)['dev']['commit'],'v4')
+
     def test_nested_system_evidence_and_background_items_keep_repository(self):
         self.init()
         sy={'nodes':[{'id':'api','name':'API','kind':'program','code':['app'],'uses':[]}],

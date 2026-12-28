@@ -290,6 +290,17 @@ def _publish(name,rid, bundle, meta, collection=True):
     if collection:record.update(last_attempt=now(),last_success=now(),error=None,in_progress=False)
     state[rid]=record
     atomic(root/'repository-state.json',state)
+    _prune(name,rid,state)
+
+SNAPSHOT_KEEP=3  # newest generations kept per repository: a reader that took the previous pointer without the lock still finds its folder
+def _prune(name,rid,state):
+    """Remove superseded snapshot generations of one repository, under the caller's project lock. A generation
+    repository-state.json names is never removed. Analysis runs pin a commit and configuration, not a generation."""
+    named={record.get('generation') for record in state.values() if isinstance(record,dict)}
+    folders=[p for p in (home(name)/'repositories'/rid/'snapshots').iterdir() if p.is_dir() and re.fullmatch(r'[a-f0-9]{32}',p.name)]
+    folders.sort(key=lambda p:(p.stat().st_mtime_ns,p.name),reverse=True)
+    for folder in folders[SNAPSHOT_KEEP:]:
+        if folder.name not in named:shutil.rmtree(folder,ignore_errors=True)
 
 def publish(name,rid,bundle,meta):
     with locked(name):
