@@ -1073,6 +1073,18 @@ class Recovery(TemporaryProject):
             for secret in ('ghp_ABCDEFGHIJ','github_pat_11','sekret-value','someone:'):self.assertNotIn(secret,text)
         self.assertLessEqual(len(saved),1600);self.assertNotIn('\n\n',saved)
 
+    def test_python_names_add_the_repository_only_as_the_ui_does(self):
+        repo=self.init();one=mapcore.Map('studio','dev',bundle=project.read_bundle('studio',briefings=False))
+        self.assertEqual(one.label(one.visible()[0][0]['path']),'Settings')
+        project.configure('studio',{'repositories':[{'id':'m','path':'/demo/m'},{'id':'w','name':'Web','path':'/demo/w'}]})
+        project.publish('studio','w',{'dev':sample('/demo/w')},{'fingerprint':project.fingerprint(project.config('studio')['repositories'][1])})
+        both=mapcore.Map('studio','dev',bundle=project.read_bundle('studio',briefings=False))
+        self.assertEqual(sorted(both.label(x['path']) for x,_ in both.visible()),['Settings [Web]','Settings [m]'])
+        route={'repository':'w','file':'w/api.py','function':'save'}
+        self.assertEqual((both.req_name(route,home='m'),both.req_name(route,home='w')),('save [Web]','save'))
+        only=mapcore.Map('studio','dev',bundle=project.read_bundle('studio','w',briefings=False))
+        self.assertEqual((only.label('/@w/settings'),only.req_name(route,home='m')),('Settings','save'))
+
     def test_publish_keeps_only_the_newest_snapshot_generations(self):
         self.init()
         for n in range(5):project.publish('studio','m',{'dev':sample('/demo/m','v'+str(n))},{})

@@ -106,6 +106,10 @@ class Map:
         self.jobs = (read(project, "jobs") or {}).get("nodes", {})
         self.status = read(project, "status") or {}
         s = self.m.get("screens", [])
+        # The UI's rule for the [repository] suffix: only with every repository shown and screens of several repositories.
+        self.selected = (bundle.get("project") or {}).get("selected") or ""
+        self.repo_names = {r["id"]: r.get("name") or r["id"] for r in self.m.get("repositories", []) if isinstance(r, dict) and r.get("id")}
+        self.multi_screen_repos = len({x.get("repository") for x in s}) > 1
         self.by_path = {x["path"]: x for x in s}
         self.headings = defaultdict(list)  # heading -> desktop screen paths, for label()
         for x in s:
@@ -142,13 +146,13 @@ class Map:
         return [tuple(v) for v in desk.values()] + [tuple(v) for v in out]
 
     def label(self, p):
-        x = self.by_path.get(p); h = x and x.get("heading")
-        if x and x.get("repository"):
-            return (h or (self.groups.get("names") or {}).get(p) or x.get("source_path", p)) + " [" + x["repository"] + "]"
+        x = self.by_path.get(p); h = x and x.get("heading"); ai = (self.groups.get("names") or {}).get(p)
+        if x and x.get("repository") and not self.selected and self.multi_screen_repos:
+            return (h or ai or x.get("source_path") or p) + " [" + self.repo_names.get(x["repository"], x["repository"]) + "]"
         if not h:
-            return (self.groups.get("names") or {}).get(p) or p
+            return ai or (x and x.get("source_path")) or p
         same = self.headings.get(h, [])
-        return h + " · " + p if len(same) > 1 and p != min(same, key=len) else h
+        return h + " · " + (x.get("source_path") or p) if len(same) > 1 and p != min(same, key=len) else h
 
     def group_of(self, p):
         for g in self.groups.get("groups", []):
@@ -199,20 +203,21 @@ class Map:
         for row in rows:
             if row["btns"]: cnt[row["btns"][0]] += 1
         for row in rows:
-            row["name"] = self.req_name(row["route"], row["btns"], cnt[row["btns"][0]] > 1 if row["btns"] else False)
+            row["name"] = self.req_name(row["route"], row["btns"], cnt[row["btns"][0]] > 1 if row["btns"] else False, x.get("repository"))
         self._req[path] = rows
         return rows
 
     def ai_name(self, r):
         key = r["file"] + "::" + str(r["function"])
-        if r.get('flow'):return r['flow'].get('name')
-        return (self.flows.get(key) or {}).get("name") or (self.groups.get("request_names") or {}).get(key)
+        return (r.get("flow") or self.flows.get(key) or {}).get("name") or (self.groups.get("request_names") or {}).get(key)
 
-    def req_name(self, r, btns=(), dup=False):
+    def req_name(self, r, btns=(), dup=False, home=None):
+        """home: the repository of the screen that sends the request; the [repository] suffix marks a request into another one."""
         if btns:
-            return btns[0] + (f" 외 {len(btns) - 1}" if len(btns) > 1 else "") + (" · " + (self.ai_name(r) or str(r["function"])) if dup else "")
-        name = self.ai_name(r) or str(r["function"])
-        return name + " [" + r["repository"] + "]" if r.get("repository") else name
+            name = btns[0] + (f" 외 {len(btns) - 1}" if len(btns) > 1 else "") + (" · " + (self.ai_name(r) or str(r["function"])) if dup else "")
+        else:
+            name = self.ai_name(r) or str(r["function"])
+        return name + " [" + self.repo_names.get(r["repository"], r["repository"]) + "]" if r.get("repository") and not self.selected and r["repository"] != home else name
 
     # ---------- 흐름 ----------
     def edges(self):
