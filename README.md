@@ -158,23 +158,49 @@ Report bugs or suggest improvements in [Issues](https://github.com/ganggangstone
 
 The [license](LICENSE) permits personal use, internal business use, and free redistribution under its conditions. Paid products and external paid services are restricted. This is a custom source-available license; third-party components retain their own licenses.
 
-**v0.12.1 release notes**
+**v0.13.0 release notes**
 
 <!-- release-notes:start -->
 ### 한국어
 
-- 요청·새로고침·설정·업데이트가 실패하면 「오류 내용」을 가리키지 않고 실패 이유를 메시지에 바로 적습니다.
-- 새로고침이 도는 중에 변경 설명을 시작하면 새로고침이 끝날 때까지 기다립니다. 마지막 새로고침 뒤에 코드가 바뀌었으면 한 번 새로고침한 뒤 이어서 진행합니다.
-- 분석을 시작할 수 없으면 분석 패널에 그 이유를 적습니다.
-- **변경 설명 만들기**와 자세한 분석 버튼(동작 과정, 프로그램이 하는 일, 서버 경로 개요, 묶음 설명)은 한 번 누르면 지난번 실패한 실행을 보여 주지 않고 새 실행을 시작합니다. 할 일이 없는 실행은 **최신 결과**로 표시합니다.
+- 상태를 읽는 동안 프로젝트를 붙잡지 않아 화면을 더 빨리 읽고, 다른 작업을 기다리는 시간이 줄었습니다.
+- 분석을 돌려도 「지난 새로고침 뒤 바뀐 점」의 기준이 다시 잡히지 않습니다. 마지막으로 직접 새로고침한 때를 기준으로 그대로 둡니다.
+- 분석과 새로고침이 겹쳐 분석이 멈추면 코드가 바뀌었다고 적지 않고 실제 이유(새로고침이 프로젝트를 쓰는 중)를 적습니다.
+- 전체 분석에서 단위 보드를 만들지 못하면 실행 패널에 그 이유를 한 줄로 적습니다.
+- 새로고침 실패 메시지는 주소에 든 로그인 정보와 GitHub 토큰을 가리고, 마지막 몇 줄만 저장하고 보여 줍니다.
+- 지난 스냅샷과 결과 없이 실패·취소된 실행 기록을 자동으로 정리합니다. 스냅샷은 최신 3개, 끝난 실행은 최신 50개를 남깁니다.
+- MCP가 보여 주는 화면·요청 이름은 앱과 같게, 저장소가 여러 개 보일 때만 저장소 이름을 붙입니다.
+- 업데이트한 뒤 첫 새로고침은 모든 저장소를 한 번 다시 읽습니다.
+- 서비스를 열거나 새로고침하는 동안 메인 창에 지금 하는 일을 보여 줍니다. 새로고침은 두 번 겹쳐 돌지 않고, 다른 곳에서 도는 새로고침도 알려 줍니다.
+- 열기·새로고침·분석·연결·설정·업데이트가 실패하거나 거부되면 화면 위쪽 안내에 이유를 쉬운 말로 적고, 다시 시도할 버튼을 함께 보여 줍니다.
+- 분석을 취소하거나 저장하지 않은 입력을 버리기 전에 한 번 더 묻습니다. 빈 저장소 주소는 저장하기 전에 알려 줍니다.
+- 기다리는 동안 진행 표시를 보여 주고, 단위 상태는 색만이 아니라 모양과 글로도 구분합니다.
+- 한 화면에 주 버튼은 하나만 두고, 상태·필터 표시를 읽기 쉬운 한 가지 칩 모양으로 맞췄습니다.
+- 같은 대상은 화면 어디서나 같은 이름으로 부르고, 안내를 쉬운 문장으로 다듬었습니다. 영어 화면에 한국어가 남던 곳도 고쳤습니다. MCP 설명과 결과도 앱 화면과 같은 이름을 씁니다.
+- 서버 요청, 분석 항목, 기능 묶음, 저장한 개요를 펼치고 접을 수 있습니다.
+- 다른 새로고침 중에 창으로 돌아와도 열어 둔 패널, 선택, 스크롤 위치가 그대로 남습니다.
+- 서비스를 열지 못해도 저장해 둔 저장소 설정을 고칠 수 있습니다. 이름이 「-」로 시작하는 서비스도 제대로 읽습니다.
 - 앱은 Apple 개발자 서명·공증을 받지 않았습니다. macOS가 첫 실행을 막으면 README의 설치 안내를 참고하세요.
 
 ### English
 
-- When a request, refresh, settings change or update fails, the message now states the reason instead of pointing to the error details.
-- Starting a changes explanation while a refresh is running waits for the refresh to finish. If the code changed since the last refresh, the app refreshes once and then continues.
-- When an analysis cannot start, the analysis panel names the reason.
-- **Explain changes** and the detail analysis buttons (action steps, program jobs, server route overview, batch explanations) start a new run on one press instead of showing the previous failed run. A run with nothing to do shows **Up to date**.
+- Status reads no longer hold the project, so screens load faster and other work waits less.
+- Running an analysis no longer resets the baseline of "changes since the last refresh". It stays at the last refresh you ran.
+- When a refresh overlaps an analysis and the analysis stops, the message names the real reason (a refresh is using the project) instead of saying the code changed.
+- When a full analysis cannot build the unit board, the run panel says why in one line.
+- Refresh failure messages hide sign-in details in addresses and GitHub tokens, and keep only the last few lines.
+- Old snapshots and failed or cancelled run records without results are cleaned up automatically. The 3 newest snapshots and the 50 newest ended runs are kept.
+- Screen and request names shown through MCP add the repository name only when several repositories are shown, the same as the app.
+- The first refresh after updating reads every repository again once.
+- While a service opens or refreshes, the main window shows what it is doing. Refreshes no longer run twice at once, and a refresh running elsewhere is named.
+- When opening, refreshing, analysis, connection, settings or updates fail or are refused, a notice at the top explains why in plain words, with a button to try again.
+- The app asks before cancelling an analysis or discarding unsaved input, and catches an empty repository address before saving.
+- Waiting shows a progress indicator, and unit states are told apart by shape and text, not color alone.
+- Each screen has one main button, and status and filter marks share one readable chip style.
+- Each thing has one name across the app, notices read as plain sentences, and Korean text no longer appears on the English screens. MCP descriptions and output use the same names as the app.
+- Server requests, analysis items, feature groups and saved overviews can be expanded and collapsed.
+- Coming back to the window during another refresh keeps open panels, the selection and the scroll position.
+- A service that cannot open can still edit its saved repositories, and a service whose name starts with "-" is read correctly.
 - The app is not signed with an Apple Developer ID or notarized. If macOS blocks the first launch, see the install section of the README.
 <!-- release-notes:end -->
 
