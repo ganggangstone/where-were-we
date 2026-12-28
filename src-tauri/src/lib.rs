@@ -138,7 +138,7 @@ async fn github_accounts(app: tauri::AppHandle, project: String, repository: Str
 
 #[tauri::command]
 async fn github_logins(app: tauri::AppHandle) -> Result<String, String> {
-    run_py(&app,"project.py",&["github-logins"])
+    blocking(move || run_py(&app,"project.py",&["github-logins"])).await
 }
 
 #[tauri::command]
