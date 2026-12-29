@@ -111,7 +111,7 @@ const serve=(extra)=>{native=(command,args)=>command==='analysis_run_status'&&ar
 serve();status=null;await open();await AnalysisRun.check();await flush();
 const html=$('insp').innerHTML;
 assert(!html.includes('Full code analysis') && html.includes('Detailed explanation 1') && !html.includes('unit-count'),'No second heading; each state is counted once, in the filters');
-assert(html.includes('Server routes<b>1/2</b><small>Detailed 1</small>') && html.includes('Folders<b>1/3</b></span>'),'A lane counts named units out of units sent to AI and adds detailed ones apart');
+assert(html.includes('Server routes<b>1/2</b></span>') && html.includes('<small class="unit-detail">Detailed 1</small>') && html.includes('Folders<b>1/3</b></span>'),'A lane counts named units out of units sent to AI and adds detailed ones apart');
 assert(!html.includes('checkFullAccount'),'No account button beside the start when the account works');
 assert(html.includes('Sends a map summary to Claude · 3 Claude requests') && html.includes('AI interpretations of a map summary only'),'Call count, what is sent and what the AI reads before the click');
 assert(html.includes('Excluded files 3') && html.includes('Too many files; read only part') && /Files sent to AI \d+\/20/.test(html) && html.includes('Credential files'),'Scope gaps, index limit and exclusion reasons');

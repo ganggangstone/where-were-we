@@ -112,6 +112,12 @@ async fn read_project(app: tauri::AppHandle, project: String, repository: Option
     }).await
 }
 
+/// Saved connection settings only, for editing repositories when the composed read fails.
+#[tauri::command]
+async fn read_configuration(app: tauri::AppHandle, project: String) -> Result<String, String> {
+    blocking(move || run_py(&app, "project.py", &["configuration", &project])).await
+}
+
 #[tauri::command]
 async fn file_structure(app: tauri::AppHandle, project: String, repository: String, branch: String, commit: String, file: String) -> Result<String, String> {
     py_blocking(app, "project.py", ["file-structure", &project, "--", &repository, &branch, &commit, &file].map(String::from).to_vec()).await
@@ -784,7 +790,7 @@ pub fn run() {
             if control::listen(app.state::<std::sync::Arc<control::Hub>>().inner().clone(), &root()).is_err() {eprintln!("App control unavailable; the app remains usable.");}
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![control_poll, control_ack, control_focus, list_projects, read_project, file_structure, directory_structure, save_project, github_logins, github_accounts, use_github_account, read_settings, save_settings, open_url, refresh, suggest_groups, make_steps, make_system, make_jobs, analysis_request, analysis_plan, analysis_providers, analysis_run_start, analysis_run_status, analysis_run_cancel, analysis_run_retry, briefing_request, setup_prompt, connection_diagnose, connection_status, tests_prompt, app_version, check_release, app_update_status, start_app_update])
+        .invoke_handler(tauri::generate_handler![control_poll, control_ack, control_focus, list_projects, read_project, read_configuration, file_structure, directory_structure, save_project, github_logins, github_accounts, use_github_account, read_settings, save_settings, open_url, refresh, suggest_groups, make_steps, make_system, make_jobs, analysis_request, analysis_plan, analysis_providers, analysis_run_start, analysis_run_status, analysis_run_cancel, analysis_run_retry, briefing_request, setup_prompt, connection_diagnose, connection_status, tests_prompt, app_version, check_release, app_update_status, start_app_update])
         .build(tauri::generate_context!()).expect("error while building tauri application");
     app.run(|app, event| {
         if matches!(event, tauri::RunEvent::Ready) {

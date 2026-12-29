@@ -51,6 +51,7 @@ window.__TAURI__={core:{invoke:async(command,args)=>{
  if(command==='list_projects' && new URLSearchParams(location.search).get('listFail'))throw Error('fictional list failure');
  if(command==='list_projects')return new URLSearchParams(location.search).get('empty')?(window.savedProjects||[]):['First','Second',...(window.extraProjects||[])];
  if(command==='read_project' && window.failRead)throw Error('fictional read failure');
+ if(command==='read_configuration'){if(window.failConfig)throw Error('fictional configuration failure');return JSON.stringify({version:1,repositories:fakeBundle(args.project).project.repositories.map(r=>({id:r.id,name:r.name,path:'/fictional/wrong/'+r.id,refs:r.refs,layout:{},api_targets:[]})),shared_data:[]});}
  if(command==='read_project'){const b=window.configuredBundle?.project.name===args.project?structuredClone(window.configuredBundle):fakeBundle(args.project);if(window.noMap){b.dev=null;b.main=null;}if(window.mutateBundle)window.mutateBundle(b);return JSON.stringify(b);}
  if(command==='read_settings')return JSON.stringify({open_refresh:false,since:'last_refresh',since_time:''});
  if(command==='app_version')return '0.0.0';
@@ -242,7 +243,7 @@ class Guide(unittest.TestCase):
  assert(!$('guide').querySelector('.guide-rail li:nth-child(2) .chip'),'Copying does not verify the agent');
  $('guideDiagnose').click();await wait(60);
  assert($('guideConnection').textContent.includes(connectionMessage('not_verified')),'A fresh diagnostic is not verified');
- assert($('guideLater').className.includes('plain'),'Next is not highlighted before verification');
+ assert(!$('guideLater').className.includes('primary') && $('guideLater').className.includes('quiet'),'Next is not highlighted before verification');
  assert($('guide').querySelectorAll('.guide-step .btn.primary').length===1 && $('guide-copyConnectionRequest').classList.contains('primary'),'One main action: copy the repair request first');
  assert(!$('guideConnection').querySelector('h2') && $('guide-copyConnectionRequest') && $('guide-runConnectionDiagnostic'),'No nested title; repair and rerun stay available');
  const challenge=G.connection.challenge;assert(challenge,'Diagnostic prepared a challenge');
@@ -293,7 +294,9 @@ class Guide(unittest.TestCase):
  assert($('guideTitle').textContent===tr('첫 분석') && $('guide').querySelector('.guide-rail li:nth-child(4)').textContent.includes(tr('첫 분석')),'Last stage is the first analysis');
  assert(guideHasMap() && !$('guideFinish') && !analysisRail(),'A connected basic map is not a finished first run');
  assert($('guideMapState').textContent.includes(tr('기본 지도를 만들었다. 첫 AI 분석은 아직 없다.')),'Says the analysis is missing');
- assert($('guideReadNow') && $('guideAnalysis'),'Recovery: read again, and the manual request stays reachable');
+ assert(!$('guideReadNow') && $('guideAnalysis').classList.contains('primary') && $('guideRequest') && !$('guideRequest').classList.contains('primary'),'Before anything was copied the main action opens the analysis; the AI chat request is secondary and there is nothing to check yet');
+ G.copied=true;renderGuide();
+ assert($('guideReadNow') && !$('guideReadNow').classList.contains('primary') && $('guideAnalysis'),'After copying, results can be checked and the manual request stays reachable');
  const before=reads();analyzeAll();$('guideReadNow').click();for(let i=0;i<50 && !$('guideFinish');i++)await wait();
  assert(reads()===before+1 && $('guideFinish') && analysisRail(),'Saved current analysis for every code and no remaining plan finishes it');
  const asked=window.calls.filter(c=>c.command==='analysis_plan');
@@ -1846,6 +1849,22 @@ class Flows(unittest.TestCase):
  const moved=notices.find(n=>n.classList.contains('info'));
  assert(moved && moved.textContent.includes('Web screens, API server') && moved.querySelector('[data-refresh]'),'The same cause lists both repositories once with a refresh');
  assert(notices.filter(n=>n.classList.contains('fail')).length===1,'Only the collection failure is a failure notice');
+""")
+
+    def test_a_first_service_that_cannot_open_can_still_edit_its_repositories(self):
+        self.check(r"""
+ window.failRead=true;S.project=null;S.projectInfo=null;await loadProject('First');
+ assert($('map').querySelector('h2').textContent.includes('First') && $('reloadProject').classList.contains('primary'),'The failure keeps reload as the main action');
+ const edit=$('editFailedProject');assert(edit && !edit.classList.contains('primary') && edit.textContent===tr('연결한 저장소 수정'),'A secondary button edits the repositories of that service');
+ edit.click();await wait();
+ const d=$('project-dialog'),paths=[...d.querySelectorAll('[data-field="path"]')].map(i=>i.value);
+ assert(d.open && $('projectName').value==='First' && $('projectName').disabled && paths.join()==='/fictional/wrong/web,/fictional/wrong/api','The existing editor opens with the saved addresses although no service is open');
+ assert(window.calls.some(c=>c.command==='read_configuration' && c.args.project==='First') && !window.calls.some(c=>['save_project','refresh'].includes(c.command)),'Opening reads the saved settings only');
+ d.querySelector('[data-field="path"]').value='/fictional/right/web';window.failRead=false;$('saveProject').click();for(let i=0;i<50 && d.open;i++)await wait();
+ const saved=JSON.parse(window.calls.find(c=>c.command==='save_project').args.configuration);
+ assert(saved.repositories.map(r=>r.id).join()==='web,api' && saved.repositories[0].path==='/fictional/right/web' && S.project==='First','Saving keeps both repositories, fixes the address and opens the service');
+ window.failRead=true;S.project=null;S.projectInfo=null;await loadProject('Second');window.failConfig=true;$('editFailedProject').click();await wait();
+ assert(!$('project-dialog').open && $('notices').querySelector('.notice.fail').textContent.includes(tr('연결 설정을 읽지 못했다.')),'A failed settings read is said at the top, with no dialog');
 """)
 
     def test_startup_without_a_service_list_offers_reload_and_keeps_app_control(self):

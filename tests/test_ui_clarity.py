@@ -102,7 +102,7 @@ class NativeLayout(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    tmp=Path(tmp);page=tmp/'page.html'
    links=''.join(f'<link rel="stylesheet" href="{(root/"ui"/n).as_uri()}">' for n in ('tokens.css','app.css'))
-   page.write_text(f'<!doctype html><meta charset="utf-8">{links}<body><main><div id="map"></div><div id="insp"></div></main>')
+   page.write_text(f'<!doctype html><meta charset="utf-8">{links}<body><main><div id="map-area"><div id="map"></div></div><div id="insp"></div></main>')
    probe=compiled_probe('webkit_layout_probe.swift')
    rows=[json.loads(line) for line in subprocess.run([str(probe),str(page)],check=True,capture_output=True,text=True,timeout=60).stdout.split()]
   empty,content,hint,empty2,content2=rows
@@ -110,3 +110,19 @@ class NativeLayout(unittest.TestCase):
    self.assertEqual(row['insp_y'],0,row);self.assertGreater(row['insp_x'],0,row);self.assertEqual(row['map_w']+row['insp_w'],1446,row)
   self.assertEqual(hint['insp_y'],0,hint);self.assertLess(hint['insp_w'],content['insp_w'],hint)
   for row in (empty,empty2):self.assertEqual((row['map_w'],row['insp_w']),(1446,0),row)
+
+ def test_two_screen_columns_fit_beside_an_open_inspector_at_the_minimum_window(self):
+  # The app window is never narrower than 960 (src-tauri/tauri.conf.json). With a screen selected, the map keeps
+  # two whole columns beside the inspector; more columns scroll sideways and the map names them (syncMapMore).
+  import shutil,sys
+  if sys.platform!='darwin' or not shutil.which('swiftc'):self.skipTest('macOS WebKit and swiftc are required')
+  root=Path(__file__).resolve().parents[1]
+  with tempfile.TemporaryDirectory() as tmp:
+   tmp=Path(tmp);page=tmp/'page.html'
+   links=''.join(f'<link rel="stylesheet" href="{(root/"ui"/n).as_uri()}">' for n in ('tokens.css','app.css'))
+   col='<div class="col"><h3>/@shop</h3><div class="card"><div class="nm">로그인</div></div></div>'
+   page.write_text(f'<!doctype html><meta charset="utf-8">{links}<body><main><div id="map-area"><div class="seg light" id="subview"><button>기능 묶음</button></div><div id="map"><div class="cols">{col*2}</div></div></div><div id="insp"></div></main>')
+   rows=[json.loads(line) for line in subprocess.run([str(compiled_probe('webkit_layout_probe.swift')),str(page),'960'],check=True,capture_output=True,text=True,timeout=60).stdout.split()]
+  for row in (rows[1],rows[4]):
+   self.assertEqual(row['insp_y'],0,row);self.assertGreater(row['map_y'],0,row)
+   self.assertLessEqual(row['map_sw'],row['map_cw'],row)

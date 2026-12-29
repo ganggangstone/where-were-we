@@ -8,7 +8,7 @@ let guideMemory=null;
 // localStorage, then sessionStorage, then this page only: a skip must hold even when storage is blocked.
 function guideMarker(){for(const store of ['localStorage','sessionStorage'])try{const v=window[store].getItem(GUIDE_KEY);if(v)return v;}catch{}return guideMemory;}
 function rememberGuide(value){guideMemory=value;for(const store of ['localStorage','sessionStorage'])try{window[store].setItem(GUIDE_KEY,value);return;}catch{}}
-const guideConnection={prefix:'guide-',compact:true,context:()=>G.run+'|'+S.lang,host:()=>$('guideConnection'),after:()=>{const next=$('guideLater'),rail=$('guide').querySelector('.guide-rail li:nth-child(2)');if(next)next.className='btn '+(guideVerified()?'primary':'plain');if(rail&&guideVerified()&&!rail.querySelector('.chip'))rail.insertAdjacentHTML('beforeend',` <span class="chip ok">${tr('완료')}</span>`);},get report(){return G.connection;},set report(value){G.connection=value;},active:()=>$('guide').open&&G.step===1&&!!$('guideConnection'),get token(){return G.token;},set token(value){G.token=value;}};
+const guideConnection={prefix:'guide-',compact:true,context:()=>G.run+'|'+S.lang,host:()=>$('guideConnection'),after:()=>{const next=$('guideLater'),rail=$('guide').querySelector('.guide-rail li:nth-child(2)');if(next)next.className='btn '+(guideVerified()?'primary':'quiet');if(rail&&guideVerified()&&!rail.querySelector('.chip'))rail.insertAdjacentHTML('beforeend',` <span class="chip ok">${tr('완료')}</span>`);},get report(){return G.connection;},set report(value){G.connection=value;},active:()=>$('guide').open&&G.step===1&&!!$('guideConnection'),get token(){return G.token;},set token(value){G.token=value;}};
 function guideVerified(){return G.connection?.connection?.state==='verified';}
 function guideHasMap(){
   if(!M())return false;
@@ -58,10 +58,10 @@ function guideStep(step){G.run++;G.step=Math.max(0,Math.min(GUIDE_STEPS.length-1
 function guideBody(){
   const m=guideHasMap();
   if(G.step===0)return `<h2 id="guideTitle" tabindex="-1">${tr('저장소 지도')}</h2>
-    <div class="guide-visual">${['화면','서버','데이터'].map((name,i)=>`${i?'<span class="arrow">→</span>':''}<div class="card" title="${esc(['/items','POST /items','items'][i])}"><div class="nm">${tr(name)}</div><div class="meta"><span class="dot ${['','strong','ok'][i]}"></span>${tr(['목록 화면','항목 저장','저장된 항목'][i])}</div></div>`).join('')}</div>
+    <div class="guide-visual">${['화면','서버','데이터'].map((name,i)=>`${i?'<span class="arrow">→</span>':''}<div class="card" title="${esc(['/items','POST /items','items'][i])}"><div class="nm">${tr(name)}</div><div class="meta">${tr(['목록 화면','항목 저장','저장된 항목'][i])}</div></div>`).join('')}</div>
     <div class="ctl"><button class="btn primary" id="guideNext">${tr('시작하기')}</button></div>`;
   if(G.step===2)return `<h2 id="guideTitle" tabindex="-1">${tr('연결한 저장소')}</h2>
-    <p role="status" id="guideProjectState">${S.project?`<span class="dot ok"></span>${tr('연결한 서비스: ')}${esc(S.project)}`:tr('아직 연결한 서비스가 없다. AI 채팅에서 연결을 마치면 여기에 지도가 나온다.')}</p>
+    <p role="status" id="guideProjectState">${S.project?`${tr('연결한 서비스: ')}${esc(S.project)}`:tr('아직 연결한 서비스가 없다. AI 채팅에서 연결을 마치면 여기에 지도가 나온다.')}</p>
     ${S.project?`<ul>${guideCodes().map(guideCodeLine).join('')}</ul>`:''}
     <div class="ctl">${S.project?`<button class="btn primary" id="guideNext">${tr('다음')}</button>`:`<button class="btn primary" id="guideToAgent">${tr('AI에 연결 맡기기')}</button>`}${guideManual()}</div>`;
   if(G.step===1)return `<h2 id="guideTitle" tabindex="-1">${tr('AI에 연결 맡기기')}</h2>
@@ -77,14 +77,17 @@ function guideBody(){
 function guideAnalysisBody(m){
   const a=guideAnalysisState(),done=a.state==='done';
   const status=!S.project?tr('아직 연결한 서비스가 없다.'):!m?tr('아직 지도가 없다.'):`${tr(GUIDE_ANALYSIS_TEXT[a.state])}${done?` <span class="chip ok">${tr('완료')}</span>`:''}`;
-  const codes=m && a.codes.length?`<ul>${a.codes.map(c=>`<li data-guide-code><b>${esc(c.name)}</b> · ${tr(GUIDE_CODE_ANALYSIS[c.state])}</li>`).join('')}</ul>`:'';
+  // 저장소가 하나면 위 문장이 그 저장소의 상태라 목록 줄을 따로 그리지 않는다.
+  const codes=m && a.codes.length>1?`<ul>${a.codes.map(c=>`<li data-guide-code><b>${esc(c.name)}</b> · ${tr(GUIDE_CODE_ANALYSIS[c.state])}</li>`).join('')}</ul>`:'';
   const plan=a.state==='remaining'?planSummary({remaining:a.plan.tasks,tasks:[],blocked:a.plan.blocked}):'';
   // 실패는 이 단계 맨 위 상자로. 지도를 만들지 못한 이유는 머리글 아래 상자와 같은 글을 쓴다(원문은 그 상자의 「오류 내용」).
   const failed=!m && S.project && $('notices').querySelector('.notice.fail .notice-body');
   const error=G.readError?noticeHtml({title:tr('저장한 결과를 읽지 못했다.'),line:tr('「결과 확인」을 다시 누르면 다시 읽는다.')}):failed?noticeHtml({title:failed.textContent}):'';
   const buttons=!S.project?`<button class="btn primary" id="guideToProject">${tr('AI에 연결 맡기기')}</button>`
     :!m?`<button class="btn primary" id="guideRefresh" ${S.refreshing?busyAttr(true):$('refresh').disabled?'disabled':''}>${tr('↻ 지도 만들기')}</button>`
-    :done?`<button class="btn primary" id="guideFinish">${tr('분석 결과 보기')}</button>`
+    :done?`<button class="btn primary" id="guideFinish">${tr('결과 보기')}</button>`
+    // 아직 분석이 없으면 주 동작은 분석 패널 열기, AI 채팅에 맡기는 길은 보조다. 「결과 확인」은 AI에 보낼 글을 복사한 뒤에만 읽을 것이 있다.
+    :a.state==='missing' && !G.readError?`<button class="btn primary" id="guideAnalysis">${tr('분석하기')}</button><button class="btn quiet" id="guideRequest">${tr('AI에 보낼 글 만들기')}</button>${G.copied?`<button class="btn quiet" id="guideReadNow" ${busyAttr(G.reading)}>${tr('결과 확인')}</button>`:''}`
     :`<button class="btn primary" id="guideReadNow" ${busyAttr(G.reading)}>${tr('결과 확인')}</button><button class="btn quiet" id="guideAnalysis">${tr('분석하기')}</button>`;
   return `<h2 id="guideTitle" tabindex="-1">${tr('첫 분석')}</h2>${error}
     <p role="status" id="guideMapState">${status}</p>${codes}${plan}
@@ -104,7 +107,7 @@ function renderGuide(){
   box.innerHTML=`<div class="guide-frame"><nav class="guide-rail" aria-label="${tr('시작 안내')}"><ol>${GUIDE_STEPS.map((name,i)=>`<li ${i===G.step?'aria-current="step"':''} class="${i===G.step?'on':''}">${i+1}. ${tr(name)}${done[i]?` <span class="chip ok">${tr('완료')}</span>`:''}</li>`).join('')}</ol>
     <div class="seg light" role="group" aria-label="언어 / Language">${['ko','en'].map(lang=>`<button data-guide-lang="${lang}" lang="${lang}" aria-pressed="${S.lang===lang}" class="${S.lang===lang?'on':''}">${lang==='ko'?'한국어':'English'}</button>`).join('')}</div></nav>
     <section class="guide-step" aria-labelledby="guideTitle">${body}
-    <div class="ctl guide-nav">${G.step?`<button class="btn quiet" id="guideBack">${tr('이전')}</button>`:''}<span class="spacer"></span>${G.step&&G.step<GUIDE_STEPS.length-1&&!body.includes('id="guideNext"')?`<button class="btn plain" id="guideLater">${tr('다음')}</button>`:''}<button class="btn plain" id="guideSkip">${tr('안내 닫기')}</button></div></section></div>`;
+    <div class="ctl guide-nav">${G.step?`<button class="btn quiet" id="guideBack">${tr('이전')}</button>`:''}<span class="spacer"></span>${G.step&&G.step<GUIDE_STEPS.length-1&&!body.includes('id="guideNext"')?`<button class="btn quiet" id="guideLater">${tr('다음')}</button>`:''}<button class="btn quiet" id="guideSkip">${tr('안내 닫기')}</button></div></section></div>`;
   const on=(id,handler)=>{const el=box.querySelector('#'+id);if(el)el.onclick=handler;};
   box.querySelectorAll('[data-guide-lang]').forEach(b=>b.onclick=()=>setLanguage(b.dataset.guideLang));
   on('guideNext',()=>guideStep(G.step+1));on('guideLater',()=>guideStep(G.step+1));on('guideBack',()=>guideStep(G.step-1));
@@ -121,6 +124,8 @@ function renderGuide(){
     const details=S.branchDetails?.[S.branch],proposal=!!details?.['system.ai'];
     S.agentPrompt=null;S.showProposal=proposal;S.view=proposal || details?.system?.nodes?.length?'sys':'map';closeGuide('done');render();});
   on('guideAnalysis',()=>{closeGuide();openAnalysisPanel();});
+  // 분석 패널의 「남은 분석 모두」 → 「AI에 보낼 글 만들기」와 같은 동작이다.
+  on('guideRequest',()=>{closeGuide();openAnalysisPanel('analysis_plan');requestAgentAction('analysis_plan');});
   if(G.step===1&&G.connection)renderConnectionDiagnostic(guideConnection);
   if(focused&&box.querySelector('#'+CSS.escape(focused)))box.querySelector('#'+CSS.escape(focused)).focus();
 }

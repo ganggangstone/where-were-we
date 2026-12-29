@@ -899,6 +899,18 @@ class Collection(TemporaryProject):
         env=dict(os.environ,PATH=str(bindir)+os.pathsep+os.environ['PATH'],FAKE_SOURCES=str(data),WHERE_WERE_WE_ROOT=str(self.root/'maps'),HOME=str(self.root/'empty-home'))
         return env
 
+    def test_configuration_reads_saved_connections_without_the_map(self):
+        # The repository editor opens from this when a first service cannot be read; it reads no repository and no map.
+        env=dict(os.environ,WHERE_WERE_WE_ROOT=str(self.root/'maps'))
+        conf={'repositories':[{'id':'web','name':'Web','path':str(self.root/'missing-folder'),'refs':{'dev':'HEAD','main':None}}]}
+        self.assertEqual(self.run_cli(env,'configure','broken',json.dumps(conf)).returncode,0)
+        saved=self.run_cli(env,'configuration','broken')
+        self.assertEqual(saved.returncode,0,saved.stderr)
+        value=json.loads(saved.stdout)
+        self.assertEqual([(r['id'],Path(r['path']).resolve()) for r in value['repositories']],[('web',(self.root/'missing-folder').resolve())])
+        unknown=self.run_cli(env,'configuration','nothing-here')
+        self.assertNotEqual(unknown.returncode,0);self.assertIn('Unknown project',unknown.stderr)
+
     def run_cli(self,env,*args):
         import subprocess
         return subprocess.run([sys.executable,'-I','-B',str(Path(project.__file__)),*args],env=env,capture_output=True,text=True)

@@ -72,7 +72,7 @@ ACTUAL_CHECKS=r'''
   S.projectInfo.repositories.push({id:'queue',name:'Queue',refs:{dev:'feature/jobs',main:'v1.0'}},{id:'store',name:'Shared data',refs:{dev:'feature/data',main:'v1.0'}});
   const geometry=stage=>{
    check(document.documentElement.scrollWidth<=innerWidth+1,'Window overflows '+stage);
-   const m=$('map').getBoundingClientRect(),r=$('insp').getBoundingClientRect();
+   const m=$('map-area').getBoundingClientRect(),r=$('insp').getBoundingClientRect();
    if(r.width)check(Math.abs(r.y-m.y)<1&&m.width>0,'Split lost '+stage);
   };
   for(const lang of ['ko','en']){

@@ -948,13 +948,18 @@ def selected_structure(name, repository, branch, commit, **scope):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=['read','configure','refresh','action','github-accounts','github-account','github-logins','file-structure','directory-structure']);parser.add_argument('project',nargs='?',default='')
+    parser.add_argument('command',choices=['read','configuration','configure','refresh','action','github-accounts','github-account','github-logins','file-structure','directory-structure']);parser.add_argument('project',nargs='?',default='')
     parser.add_argument('--repository',default='');parser.add_argument('args',nargs='*')
     args,remaining=parser.parse_known_args()
     if not args.project and args.command!='github-logins':parser.error('the following arguments are required: project')
     if remaining and args.command!='action':parser.error('unrecognized arguments: '+' '.join(remaining))
     if args.command=='action':args.args.extend(remaining)
     if args.command=='read':print(json.dumps(read_bundle(args.project,args.repository),ensure_ascii=False))
+    elif args.command=='configuration':
+        # Only the saved connection settings, so the repository editor can open when the map itself cannot be read.
+        conf=config(args.project)
+        if conf is None:raise ValueError('Unknown project')
+        print(json.dumps(conf,ensure_ascii=False))
     elif args.command in ('file-structure','directory-structure'):
         directory = args.command == 'directory-structure'
         if len(args.args) not in ((4,5) if directory else (4,)):
