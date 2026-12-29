@@ -408,7 +408,7 @@ const AnalysisRun = (() => {
       const description=item?.description || members.map(edge=>edge.method+' '+edge.path).join(' · ');
       const key=overviewKey(group)+i,open=openedFeature===key;
       const conditional=members.some(edge=>['path_template','declared_defaults'].includes(edge.basis) || (edge.details || []).some(d=>d.kind==='conditional_filter'));
-      const chips=`${members.slice(0,2).map(edge=>`<code class="route-chip">${esc(edge.method)} ${esc(edge.path)}</code>`).join('')}${members.length>2?`<span class="chip">+${members.length-2}</span>`:''}${conditional?`<span class="chip warn">${text('조건','Conditional')}</span>`:''}`;
+      const chips=`${members.slice(0,2).map(edge=>`<code class="chip mono">${esc(edge.method)} ${esc(edge.path)}</code>`).join('')}${members.length>2?`<span class="chip">+${members.length-2}</span>`:''}${conditional?`<span class="chip warn">${text('조건','Conditional')}</span>`:''}`;
       return `<section class="sect"><button class="feature-row" type="button" data-overview-feature="${esc(key)}" aria-expanded="${open}"><strong>${esc(feature.name)}</strong>${item?.role?`<span class="role">${esc(item.role)}</span>`:''}<span class="chips">${chips}</span></button>${open?`<p>${esc(description)}</p>${item?.evidence?.length?claimEvidence(item):''}<ul>${members.map(edgeHtml).join('')}</ul>`:''}</section>`;
     }).join('');
     const commands=(group.cli_entries || []).filter(entry=>entry.command && entry.registration?.quote && entry.registration.line>0).map(entry=>{
@@ -465,7 +465,7 @@ const AnalysisRun = (() => {
   const SAMPLE_FILES=4;
   let board=null,boardQuick=null,boardScope='',boardError=null,unitFilter='all',unitLimit=24,openedUnit=null,loadingBoard=false,unitRows=[];
   const unitDetails=new Map();
-  const beta=()=>`<span class="beta">${text('베타','Beta')}</span>`;
+  const beta=()=>`<span class="chip beta">${text('베타','Beta')}</span>`;
   const boardScopeKey=()=>JSON.stringify([scope(),S.loadToken]);
   const fullRun=()=>!!run && run.intent?.task==='full' && Object.entries(scope()).every(([name,value])=>run[name]===value);
   const liveBoard=()=>fullRun() && run.unit_board && (active() || !run.unit_board.only) ? run.unit_board : boardScope===boardScopeKey() ? board : null;
@@ -598,7 +598,7 @@ const AnalysisRun = (() => {
     const n={...t,explained,saved:t.saved-explained};
     const present=STATE_ORDER.filter(k=>n[k]);
     const bar=`<div class="unit-bar" role="img" aria-label="${t.saved || 0}/${aiTotal} · ${esc(present.map(k=>text(...UNIT_STATES[k])+' '+n[k]).join(', '))}">${present.map(k=>`<i data-state="${k==='explained'?'saved':k}" style="width:${(n[k]*100/total).toFixed(2)}%" title="${text(...UNIT_STATES[k])} ${n[k]}"></i>`).join('')}</div>`;
-    const filters=`<div class="unit-legend" role="group" aria-label="${text('상태 필터','State filter')}"><button type="button" data-unit-filter="all" aria-pressed="${unitFilter==='all'}">${text('전체','All')} ${total}</button>${present.map(k=>`<button type="button" data-unit-filter="${k}" data-state="${k==='explained'?'saved':k}" aria-pressed="${unitFilter===k}"><i aria-hidden="true"></i>${text(...UNIT_STATES[k])} ${n[k]}</button>`).join('')}</div>${t.retired?`<p class="s unit-retired">${text('지금 코드에 없는 이전 분석 항목 '+t.retired+'개의 설명은 이전 기록에서만 볼 수 있다.',t.retired+' explanations of earlier items no longer in the code stay in history only and are not counted above.')}</p>`:''}`;
+    const filters=`<div class="unit-legend" role="group" aria-label="${text('상태 필터','State filter')}"><button class="chip click" type="button" data-unit-filter="all" aria-pressed="${unitFilter==='all'}">${text('전체','All')} ${total}</button>${present.map(k=>`<button class="chip click" type="button" data-unit-filter="${k}" data-state="${k==='explained'?'saved':k}" aria-pressed="${unitFilter===k}"><i aria-hidden="true"></i>${text(...UNIT_STATES[k])} ${n[k]}</button>`).join('')}</div>${t.retired?`<p class="s unit-retired">${text('지금 코드에 없는 이전 분석 항목 '+t.retired+'개의 설명은 이전 기록에서만 볼 수 있다.',t.retired+' explanations of earlier items no longer in the code stay in history only and are not counted above.')}</p>`:''}`;
     const lanes=Object.keys(KINDS).filter(k=>unitRows.some(r=>r.kind===k)).map(kind=>{
       const set=unitRows.map((row,i)=>[row,i]).filter(([row])=>row.kind===kind);
       const done=set.filter(([row])=>['saved','named'].includes(row.state)).length,detailed=MAP_KINDS.includes(kind)?0:set.filter(([row])=>row.state==='saved').length;

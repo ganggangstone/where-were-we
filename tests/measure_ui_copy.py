@@ -8,7 +8,7 @@ from test_ui_flows import BOOTSTRAP,ANALYZED
 
 ROOT=Path(__file__).resolve().parents[1]
 HINT='.s,.hint,.empty,.sub,.meta,.tx,p,.legend,.wn,.module-scope,.note,figcaption,[role=status]'
-SKIP='.pill,.chip,.beta,button,h1,h2,h3,h4,summary,.mono,.unit-count'
+SKIP='.chip,.beta,button,h1,h2,h3,h4,summary,.mono,.unit-count'
 BOARD=r"""window.unitBoard=(extra={})=>({repositories:[{repository:'web',units:[['route:/orders','route','/orders',3,'saved','new'],['route:/reports','route','/reports',6,'working',''],['folder:lib','folder','lib',9,'pending',''],['folder:tools','folder','tools',3,'failed','']],coverage:{tracked:20,in_units:15,indexed:15,excluded:{secret:1,binary:2},truncated:true}}],totals:{units:4,saved:1,working:1,pending:1,failed:1},calls:3,time_limit_seconds:3600,...extra});"""
 COLLECT=r"""
 const collect=()=>{const PROSE=window.__PROSE;
@@ -17,7 +17,7 @@ const collect=()=>{const PROSE=window.__PROSE;
   if(PROSE&&(el.children.length>0&&!/^(P|DIV|SPAN|LABEL)$/.test(el.tagName)))continue;
   const SK=PROSE?%r:%r;
   if(el.matches(SK)||el.closest(SK))continue;
-  const chip=PROSE&&el.matches('.chip,.pill');
+  const chip=PROSE&&el.matches('.chip');
   if(!el.checkVisibility())continue;
   let hidden=false;for(let p=el.parentElement;p;p=p.parentElement){if(p.tagName==='DETAILS'&&!p.open){hidden=true;break;}if(p.tagName==='DIALOG'&&!p.open){hidden=true;break;}}
   if(hidden)continue;
@@ -26,7 +26,7 @@ const collect=()=>{const PROSE=window.__PROSE;
   seen.push(el);out.push(t);
  }
  return out;};
-""" % (HINT,SKIP.replace('.pill,.chip,',''),SKIP)
+""" % (HINT,SKIP.replace('.chip,',''),SKIP)
 STATES={
  'onboarding':("",'?empty=1',"await wait(200);"),
  'registered_before_refresh':("window.noMap=true;","","await loadProject('First');await wait(100);"),

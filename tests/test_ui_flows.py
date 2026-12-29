@@ -1172,7 +1172,7 @@ class Flows(unittest.TestCase):
  assert(link.tabIndex===0 && link.getAttribute('role')==='link','Code link without href is reachable with Tab');
  const sent=window.calls.length;link.focus();link.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
  assert(window.calls.slice(sent).some(c=>c.command==='open_url' && c.args.url.startsWith('zed://')),'Enter on the code link opens it');
- need('.pill.click[data-f]','Data pill').click();
+ need('.chip.click[data-f]','Data pill').click();
  need('.card[data-f]','Focus card');
  const a=document.createElement('a');a.href='https://example.invalid';a.dataset.url='x';document.body.append(a);keyboardTargets();
  assert(!a.hasAttribute('role') && a.tabIndex===0,'Links with href keep native semantics');a.remove();
@@ -1345,7 +1345,7 @@ class Flows(unittest.TestCase):
  M().screens[0].actions[0].label='Cancel the reservation for the selected item';S.status.open_prs[0].files=['api/app/items.py'];
  S.view='map';render();document.querySelector('[data-scr="web::/items"]').click();
  const row=document.querySelector('[data-req]'),name=row.querySelector('.t');
- assert(row.querySelectorAll('.pill').length>=2,'The row has badges');
+ assert(row.querySelectorAll('.chip').length>=2,'The row has badges');
  assert(name.scrollWidth<=name.clientWidth+1,'The request name is fully visible at 1280: '+name.scrollWidth+'>'+name.clientWidth);
 ''')
 
@@ -1797,7 +1797,7 @@ class Flows(unittest.TestCase):
     def test_a_refresh_running_elsewhere_is_shown_and_blocks_a_second_refresh(self):
         self.check(r"""
  window.mutateBundle=b=>{b.project.repositories[0].in_progress=true;};await reloadCurrent();await wait();
- const chip=[...$('repository-bar').querySelectorAll('.chips .pill')].find(c=>c.textContent.includes(tr('다른 곳에서 새로고침 중')));
+ const chip=[...$('repository-bar').querySelectorAll('.chips .chip')].find(c=>c.textContent.includes(tr('다른 곳에서 새로고침 중')));
  assert(chip && chip.querySelector('.spin') && !chip.classList.contains('warn'),'The repository says it is refreshing elsewhere, in a neutral chip');
  assert($('refresh').disabled && $('refresh').title===tr('다른 곳에서 새로고침 중'),'Refresh is off with the reason');
  const before=calls.filter(c=>c.command==='refresh').length;await doRefresh();
@@ -1818,22 +1818,22 @@ class Flows(unittest.TestCase):
  await doRefresh();await wait();window.holdRefresh=null;
  const notice=$('notices').querySelector('[data-notice="refresh"] .notice.fail');
  assert(notice && notice.querySelector('.notice-line').textContent===tr('다른 새로고침이나 분석이 이 서비스를 쓰고 있다. 끝난 뒤 다시 시도한다.'),'A lock is explained in plain words: '+notice?.textContent);
- const chips=[...$('repository-bar').querySelectorAll('.chips .pill.warn:not(#statusCount)')].map(c=>c.textContent);
+ const chips=[...$('repository-bar').querySelectorAll('.chips .chip.warn:not(#statusCount)')].map(c=>c.textContent);
  assert(chips.length===2 && chips.every(t=>t.endsWith(tr('이전 지도 표시 중')) && !t.includes(tr('새 지도를 가져오지 못했다'))),'The chips say the previous map is shown without repeating the notice: '+chips);
  const retry=notice.querySelector('[data-refresh]');assert(retry && retry.textContent===tr('다시 시도'),'The notice offers a retry');
  retry.click();await wait(60);
- assert(!$('notices').querySelector('[data-notice="refresh"]') && !$('repository-bar').querySelector('.chips .pill.warn'),'A successful retry clears the notice and the chips');
+ assert(!$('notices').querySelector('[data-notice="refresh"]') && !$('repository-bar').querySelector('.chips .chip.warn'),'A successful retry clears the notice and the chips');
 """)
 
     def test_normal_chips_are_neutral_without_the_commit_and_a_missing_map_disables_analysis(self):
         self.check(r"""
- const chips=[...$('repository-bar').querySelectorAll('.chips .pill:not(#statusCount)')];
+ const chips=[...$('repository-bar').querySelectorAll('.chips .chip:not(#statusCount)')];
  assert(chips.length===2 && chips.every(c=>!c.classList.contains('ok') && !c.classList.contains('warn') && !/aaaaaaaa|cccccccc/.test(c.textContent)),'Normal chips are neutral and show no commit: '+chips.map(c=>c.className+' '+c.textContent));
  assert(!$('analyzeMap').disabled,'Analysis is available with a map');
  window.noMap=true;window.mutateBundle=b=>{for(const r of b.project.repositories){r.collected=false;r.commits={};}};await reloadCurrent();await wait();
  assert($('analyzeMap').disabled && $('analyzeMap').title===tr('지도를 만든 뒤 분석할 수 있다.'),'Without a map analysis is off with the reason');
  assert(!$('openConnections') && $('map').querySelectorAll('button').length===1 && $('firstRefresh').dataset.refresh==='','The empty map offers only building the map');
- const names=[...$('repository-bar').querySelectorAll('.chips .pill:not(#statusCount)')].map(c=>c.textContent);
+ const names=[...$('repository-bar').querySelectorAll('.chips .chip:not(#statusCount)')].map(c=>c.textContent);
  assert(names.join('|')==='Web screens|API server','When the body says there is no map the chips only name the repositories: '+names);
  let finish;window.holdRefresh=new Promise(r=>finish=r);$('firstRefresh').click();await wait();
  assert($('firstRefresh').getAttribute('aria-busy')==='true' && $('refresh').getAttribute('aria-busy')==='true','Building the map shows progress on both buttons');
@@ -2279,7 +2279,7 @@ class FeatureContext(unittest.TestCase):
         ok,error=page(r'''
  const items=['web::/items'];window.mutateBundle=b=>{b.groups={names:{},request_names:{},groups:[]};};
  await loadProject('First');S.view='feat';render();
- assert(!document.querySelector('.pill.ai') && !document.querySelector('.col h3 .ai'),'An empty groups default shows no AI pill or AI card');
+ assert(!document.querySelector('.chip.ai') && !document.querySelector('.col h3 .ai'),'An empty groups default shows no AI pill or AI card');
  assert(!document.body.innerText.includes(tr('미분류')),'No lone unclassified card without an AI result');
  window.extraProjects=['Outside'];
  await loadProject('Outside');
@@ -2316,7 +2316,7 @@ class FeatureContext(unittest.TestCase):
         self.check(r'''
  S.view='feat';S.feat=null;render();const m=M(),f=featureGraph(m),strong=strongFeatureLinks(f);
  assert(document.querySelectorAll('#sys path.wire, #sys line.wire').length===strong.size && !document.querySelector('#sys .wn'),'Only the strongest line per card, with no number circles over cards');
- assert(![...document.querySelectorAll('#sys .card .pill')].length,'Cards carry no raw service ids');
+ assert(![...document.querySelectorAll('#sys .card .chip')].length,'Cards carry no raw service ids');
  await openFeature('Items');const i=selectedFeature(m).i;
  assert(document.querySelectorAll('#sys path.wire, #sys line.wire').length===f.links.filter(l=>l.a===i||l.b===i).length,'A chosen card shows all of its lines');
 ''')

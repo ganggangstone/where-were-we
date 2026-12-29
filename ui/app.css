@@ -134,15 +134,20 @@ main { flex:1; min-height:var(--space-0); display:flex }
 #map { flex:1; min-width:var(--space-0); min-height:var(--space-0); overflow:auto; padding:var(--space-6) }
 #insp { flex:none; min-width:var(--space-0); max-width:var(--size-inspector-share); width:var(--size-inspector); overflow:auto; background:var(--color-bg-content); border-left:var(--border-hairline); padding:var(--space-6) var(--space-6) var(--space-8); user-select:text }
 
-/* 작은 부품: 점, 막대, 알약 */
+/* 작은 부품: 점, 막대, 칩 */
 .dot { display:inline-block; width:var(--size-dot); height:var(--size-dot); border-radius:var(--radius-pill); background:var(--color-bg-control); vertical-align:middle; margin-right:var(--space-2) }
 .dot.ok { background:var(--color-ok) } .dot.warn { background:var(--color-warn) } .dot.strong { background:var(--color-fill-strong) }
 .bar { flex:1; min-width:var(--size-bar-min); height:var(--size-bar); border-radius:var(--radius-bar); background:var(--color-bg-control); overflow:hidden } .bar i { display:block; height:100%; background:var(--color-ok) }
 .bar.inline { max-width:var(--size-bar-inline) }
-.pill { display:inline-block; font:var(--font-micro); letter-spacing:var(--tracking-micro); border-radius:var(--radius-pill); padding:var(--space-2) var(--space-3); background:var(--color-bg-control); color:var(--color-text-secondary); white-space:normal; overflow-wrap:anywhere; max-width:100% }
-button.pill, .pill.click { font:var(--font-secondary); letter-spacing:var(--tracking-secondary) }
-.pill.warn { background:var(--color-warn-tint); color:var(--color-warn) } .pill.ok { background:var(--color-ok-tint); color:var(--color-ok) }
-.pill.ai { background:var(--color-ai-tint); color:var(--color-ai); border:none } .pill.strong { background:var(--color-fill-strong); color:var(--color-text-on-strong) }
+/* 칩 한 벌(.chip): 크기 하나, 톤(ok·warn·ai·strong·relation), 누를 수 있는 칩(.chip.click, 이동하면 ›),
+   베타 표시(.chip.beta, AI 점선), 코드 이름(.chip.mono). 상태 글자를 읽어야 하므로 글자는 --font-secondary 다. */
+.chip { display:inline-flex; align-items:center; gap:var(--space-1); max-width:100%; padding:var(--space-1) var(--space-3); border:var(--size-hairline) solid transparent; border-radius:var(--radius-pill); background:var(--color-bg-control); color:var(--color-text-secondary); font:var(--font-secondary); letter-spacing:var(--tracking-secondary); font-weight:var(--weight-regular); white-space:normal; overflow-wrap:anywhere; vertical-align:middle; text-align:left }
+.chip.warn { background:var(--color-warn-tint); color:var(--color-warn) } .chip.ok { background:var(--color-ok-tint); color:var(--color-ok) }
+.chip.ai { background:var(--color-ai-tint); color:var(--color-ai) } .chip.strong { background:var(--color-fill-strong); color:var(--color-text-on-strong) }
+.chip.relation { background:var(--color-bg-card); color:var(--color-accent) }
+.chip.beta { flex:none; white-space:nowrap; margin-left:var(--space-2); background:none; border:var(--border-ai); color:var(--color-ai); font-weight:var(--weight-strong) }
+.chip.mono { font-family:var(--font-mono); border-radius:var(--radius-bar); background:none; border-color:var(--color-separator); color:var(--color-text) }
+.chip.click { cursor:pointer; color:var(--color-accent) } .chip.strong.click { color:var(--color-text-on-strong) } .chip.click[data-f]::after, .chip.click[data-goscr]::after { content:' ›' }
 .legend { display:flex; gap:var(--space-5); align-items:center; color:var(--color-text-secondary); font:var(--font-secondary); letter-spacing:var(--tracking-secondary); margin:var(--space-0) var(--space-0) var(--space-5); flex-wrap:wrap }
 .legend.tight { margin-bottom:var(--space-3) }
 
@@ -155,7 +160,6 @@ button.pill, .pill.click { font:var(--font-secondary); letter-spacing:var(--trac
 .card:hover { border:var(--border-hover) }
 .card.sel { outline:var(--outline-selected); border-color:transparent }
 .card.in, .card.out { background:var(--color-bg-related) }
-.pill.relation { background:var(--color-bg-card); color:var(--color-accent) }
 .card.dim { opacity:var(--opacity-dim) }
 /* 고른 기능: 지도는 그대로 두고 그 기능의 화면 줄만 옅은 강조색으로 감싼다. 바깥 테두리도 같은 색이라 자리가 밀리지 않는다. */
 .col.featured { background:var(--color-accent-tint); outline:var(--space-3) solid var(--color-accent-tint); border-radius:var(--radius-card) }
@@ -188,7 +192,7 @@ button.pill, .pill.click { font:var(--font-secondary); letter-spacing:var(--trac
 .change-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--size-node) * 2)),1fr)); gap:var(--space-4); align-items:start; margin:var(--space-4) var(--space-0) }
 .change-grid .claim-flow { grid-template-columns:1fr }
 .change-card-heading { padding:var(--space-5); display:flex; flex-direction:column; gap:var(--space-3) }
-.change-card-heading h3, .change-line { margin:var(--space-0) } .change-card-heading .pill { align-self:flex-start }
+.change-card-heading h3, .change-line { margin:var(--space-0) } .change-card-heading .chip { align-self:flex-start }
 .claim-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--size-column)),1fr)); gap:var(--space-5); padding:var(--space-5); border-top:var(--border-hairline) }
 .claim { min-width:var(--space-0) }
 .claim h4 { margin:var(--space-0) var(--space-0) var(--space-2) }
@@ -273,7 +277,7 @@ details .kv { margin:var(--space-3) var(--space-0) var(--space-0); word-break:br
 /* 이어진 것: 왼쪽에서 가운데로, 가운데에서 오른쪽으로 */
 .focus { position:relative; display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--space-8); align-items:start }
 .fcol { display:flex; flex-direction:column; gap:var(--space-3) } .fcol .card { margin:var(--space-0); z-index:1 }
-.card.plain { background:var(--color-bg-group) } .pill.click { cursor:pointer; color:var(--color-accent) } .pill.strong.click { color:var(--color-text-on-strong) } .pill.click[data-f]::after, .pill.click[data-goscr]::after { content:' ›' }
+.card.plain { background:var(--color-bg-group) }
 /* 고른 것이 없을 때 상세 칸은 안내만 담으니 좁힌다 */
 /* WebKit does not re-match main:has(#insp…) when #insp changes; keep the state on #insp. */
 #insp:has(> .hint:only-child) { width:var(--size-column) } #insp:empty { display:none }
@@ -311,7 +315,7 @@ details.list-panel > summary { margin:var(--space-0) }
 #repository-bar .s { overflow-wrap:anywhere }
 /* 저장소 실패 상자는 칩 아래 제 줄을 차지한다 */
 .repository-notices { flex-basis:100%; display:flex; flex-direction:column; gap:var(--space-2) } .repository-notices .notice { margin:var(--space-0) }
-.pill .spin { width:calc(var(--size-dot) * 1.5); height:calc(var(--size-dot) * 1.5); margin-right:var(--space-1) }
+.chip .spin { width:calc(var(--size-dot) * 1.5); height:calc(var(--size-dot) * 1.5); margin-right:var(--space-1) }
 #project-dialog fieldset { margin:var(--space-4) var(--space-0); padding:var(--space-4); border:var(--border-hairline); border-radius:var(--radius-control) }
 .repository-fields > * { min-width:var(--space-0) }
 .repository-fields { display:flex; flex-wrap:wrap; gap:var(--space-3); margin-bottom:var(--space-3) }
@@ -325,7 +329,7 @@ details.list-panel > summary { margin:var(--space-0) }
 /* 요청 줄: 이름이 알약에 밀려 잘리지 않게, 자리가 모자라면 알약이 아랫줄로 내려간다 */
 .row[data-req] { flex-wrap:wrap } .row[data-req] > .grow { flex-basis:var(--size-node) } .row[data-req] .t { white-space:normal; overflow-wrap:anywhere }
 /* 누르는 동안: 버튼처럼 생긴 카드·알약은 줄어들고, 목록 줄은 바탕이 바뀐다(줄 전체가 줄면 옆 줄과 어긋난다) */
-.card:is([data-scr], [data-feat], [data-node], [data-f]):active, .pill.click:active { transform:var(--press) }
+.card:is([data-scr], [data-feat], [data-node], [data-f]):active, .chip.click:active { transform:var(--press) }
 :is(.row.click, button.row, .row[data-node], .row[data-req], .row[data-url], .step[data-step], .tw.click):active { background:var(--color-bg-control) }
 
 /* 처음 안내: 창 전체를 덮는 대화상자. 왼쪽에 단계, 오른쪽에 한 단계의 카드. 좁으면 단계가 위로 간다. */
@@ -381,17 +385,12 @@ details.list-panel > summary { margin:var(--space-0) }
 
 
 /* 베타 표시와 칩. 글 대신 짧은 표식으로 상태·범위·한도를 보인다. */
-.beta { display:inline-block; white-space:nowrap; vertical-align:middle; margin-left:var(--space-2); padding:var(--space-1) var(--space-3); border:var(--border-ai); border-radius:var(--radius-pill); color:var(--color-ai); font:var(--font-micro); letter-spacing:var(--tracking-micro); font-weight:var(--weight-strong) }
-.chip { display:inline-block; padding:var(--space-1) var(--space-3); background:var(--color-bg-group); border-radius:var(--radius-pill); color:var(--color-text-secondary); font:var(--font-secondary); letter-spacing:var(--tracking-secondary); font-weight:var(--weight-regular) }
-.chip.warn { color:var(--color-warn); background:var(--color-warn-tint) }
-.chip.ok { color:var(--color-ok); background:var(--color-ok-tint) }
 h3 > .chip { margin-left:var(--space-2) }
 .auto-line { margin-bottom:var(--space-2) }
 .overview-head > .chips { display:flex; align-items:center; margin:var(--space-2) var(--space-0) var(--space-3) }
 .feature-row { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-2) var(--space-4); width:100%; text-align:left; padding:var(--space-3) var(--space-0); border-top:var(--border-hairline); color:var(--color-text) }
 .feature-row .role { color:var(--color-text-secondary); font:var(--font-secondary) }
 .feature-row .chips { margin-left:auto }
-.route-chip { padding:var(--space-1) var(--space-3); border:var(--border-hairline); border-radius:var(--radius-bar); font:var(--font-secondary); font-family:var(--font-mono) }
 
 /* 전체 코드 분석: 단위 구조도와 카드. 저장된 단위는 바로 읽고, 나머지는 준비 중·대기로 보인다. */
 .unit-board :is([data-state]:not(.unit-card), .unit-card[data-state] .unit-head) { color:var(--color-text-secondary) }
@@ -413,9 +412,11 @@ h3 > .chip { margin-left:var(--space-2) }
 /* 칸 모양으로도 상태를 구분한다: 이름·설명은 테두리만, 대기는 점선, 진행은 깜빡임. */
 .unit-cell[data-state="named"] { background:transparent; border-color:currentColor }
 .unit-legend { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-3) var(--space-0) }
-.unit-legend button { display:inline-flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-3); border:var(--border-hairline); border-radius:var(--radius-pill); font:var(--font-secondary); color:var(--color-text-secondary) }
-.unit-board .unit-legend button[aria-pressed="true"] { background:var(--color-bg-control); font-weight:var(--weight-strong) }
-.unit-legend button > i { width:var(--size-dot); height:var(--size-dot); border-radius:var(--radius-pill); background:currentColor }
+/* 분석판 거르기 칩: 상태 색 글자와 점. 고른 칩은 상태 색 테두리와 굵은 글자 */
+.unit-legend .chip.click:not([data-state]) { color:var(--color-text-secondary) }
+.unit-board .unit-legend .chip[aria-pressed="true"] { border-color:currentColor; font-weight:var(--weight-strong) }
+.unit-legend .chip { gap:var(--space-2) }
+.unit-legend .chip > i { width:var(--size-dot); height:var(--size-dot); border-radius:var(--radius-pill); background:currentColor }
 /* 분석판 줄: 이름표 열(가장 긴 이름표 폭) · 칸 · 「자세히 N」 세 열을 모든 줄이 같이 쓴다. */
 .unit-map { display:grid; grid-template-columns:max-content minmax(var(--space-0), 1fr) max-content; align-items:start; gap:var(--space-3) var(--space-4); margin:var(--space-4) var(--space-0) }
 .unit-lane { display:contents }
@@ -439,7 +440,7 @@ h3 > .chip { margin-left:var(--space-2) }
 .unit-dot { flex:none; width:var(--size-dot); height:var(--size-dot); border-radius:var(--radius-pill); background:currentColor }
 .unit-card[data-state="pending"] .unit-dot { background:transparent; border:var(--border-hairline) }
 /* 카드 오른쪽 상태는 글자가 있는 칩이다. 색만으로 구분하지 않는다: 자세한 설명은 채움, 이름·설명은 테두리만, 대기는 점선, 실패는 주황 채움. */
-.unit-state.chip { display:inline-flex; align-items:center; gap:var(--space-1); margin-left:auto; border:var(--border-hairline); border-color:transparent }
+.unit-state.chip { margin-left:auto }
 .unit-state.chip[data-tone="explained"], .unit-state.chip[data-tone="saved"] { color:var(--color-ok); background:var(--color-ok-tint) }
 .unit-state.chip[data-tone="named"] { color:var(--color-ok); background:transparent; border-color:currentColor }
 .unit-state.chip[data-tone="pending"] { background:transparent; border-style:dashed; border-color:var(--color-text-secondary) }
