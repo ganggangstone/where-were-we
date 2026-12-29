@@ -334,7 +334,7 @@ def call_regex(t):
     """부르는 모양 → 정규식. 틀린 모양이면 ValueError (조용히 0 이 되지 않게)."""
     bad = set(re.findall(r"<\w+>", t)) - set(SLOTS)
     if bad: raise ValueError(f"모르는 자리 {', '.join(bad)}. 쓸 수 있는 것: {' '.join(SLOTS)}")
-    if "<path>" not in t and "<function>" not in t: raise ValueError("<path> 나 <function> 이 있어야 서버 기능에 이을 수 있다")
+    if "<path>" not in t and "<function>" not in t: raise ValueError("<path> 나 <function> 이 있어야 서버 경로에 이을 수 있다")
     if "<path>" in t and "<method>" not in t: raise ValueError("<path> 를 쓰면 <method> 도 있어야 한다")
     if "<module>" in t and "<function>" not in t: raise ValueError("<module> 을 쓰면 <function> 도 있어야 한다")
     out = ""
@@ -525,7 +525,7 @@ def tests_prompt(project, routes=(), lang="ko", repository=""):
     tool_scope = f"Tool arguments: project={project!r}, repository={repo['id']!r}. Preserve both arguments when recording tests or updating rules.\n"
     project = project + " / " + repo["id"]
     c = tests_conf(rules_home)
-    lines = "\n".join(f"   - {r}" for r in routes) or "   - (impact 답에서 테스트가 0 인 서버 기능)"
+    lines = "\n".join(f"   - {r}" for r in routes) or "   - (impact 답에서 테스트가 0 인 서버 경로)"
     if lang == "en":
         lines = "\n".join(f"   - {r}" for r in routes) or "   - (server requests with zero linked tests in impact)"
         return f"""## If test code is missing
@@ -540,15 +540,15 @@ where-were-we({project}) could not link tests to these server requests. It only 
 
 {reply_language(lang)}"""
     return f"""## 테스트 코드가 안 보인다면?
-where-were-we({project})가 아래 서버 기능에 테스트를 잇지 못했다. 지도는 정해 둔 찾는 규칙으로만 테스트를 잇기 때문에, 테스트가 없다는 뜻이 아닐 수 있다.
+where-were-we({project})가 아래 서버 경로에 테스트를 잇지 못했다. 지도는 정해 둔 찾는 규칙으로만 테스트를 잇기 때문에, 테스트가 없다는 뜻이 아닐 수 있다.
 {lines}
 {tool_scope}지금 규칙: 테스트 파일 {c['files']}, 부르는 모양 {c['calls']}
 
-1. 저장소에서 이 서버 기능을 부르는 테스트를 찾는다. 주소로 요청하는 것, 서버 함수를 import 해서 직접 부르는 것, 공용 도우미를 거치는 것 등 이 저장소가 실제로 쓰는 모양을 본다. 대상 저장소에는 아무것도 쓰지 않는다.
+1. 저장소에서 이 서버 경로를 부르는 테스트를 찾는다. 주소로 요청하는 것, 서버 함수를 import 해서 직접 부르는 것, 공용 도우미를 거치는 것 등 이 저장소가 실제로 쓰는 모양을 본다. 대상 저장소에는 아무것도 쓰지 않는다.
 2. 찾은 모양이 다른 테스트에서도 되풀이되면 set_test_rules 로 규칙을 고친다. 지금 규칙도 같이 넘긴다(빠진 것은 지워진다).
-   부르는 모양에 쓸 수 있는 자리: <method>, <path>, <function>, <module>(서버 기능 파일을 import 한 이름). 예: 'client.<method>("<path>")', '<module>.<function>(', '<function>('
-   그다음 refresh 를 불러 "테스트가 닿는 백엔드 경로" 수가 늘었는지, 위 서버 기능에 테스트가 붙었는지 본다.
-3. 규칙으로 잡히지 않는 테스트(한 곳에서만 쓰는 모양, 도우미를 거치는 것)는 record_test 로 하나씩 넘긴다. 서버 기능, 테스트 파일, 서버 기능을 부르는 줄 번호, 그 줄의 글자를 그대로 넘긴다. 지도는 그 줄에 그 글자가 실제로 있는 것만 저장한다.
+   부르는 모양에 쓸 수 있는 자리: <method>, <path>, <function>, <module>(서버 코드 파일을 import 한 이름). 예: 'client.<method>("<path>")', '<module>.<function>(', '<function>('
+   그다음 refresh 를 불러 "테스트가 닿는 백엔드 경로" 수가 늘었는지, 위 서버 경로에 테스트가 붙었는지 본다.
+3. 규칙으로 잡히지 않는 테스트(한 곳에서만 쓰는 모양, 도우미를 거치는 것)는 record_test 로 하나씩 넘긴다. 서버 경로, 테스트 파일, 서버 경로를 부르는 줄 번호, 그 줄의 글자를 그대로 넘긴다. 지도는 그 줄에 그 글자가 실제로 있는 것만 저장한다.
 4. 찾지 못했으면 "못 찾음"으로 보고한다. 테스트가 없다고 단정하지 않는다.
 
 {reply_language(lang)}"""
@@ -645,12 +645,12 @@ projects를 불러 연결을 확인해. 새 세션을 열어야 도구가 보이
    아래 저장소에서 일할 때 where-were-we MCP 도구를 쓴다.
 {repo_lines}
    - 하루 일을 시작하거나 계획을 세우기 전에 changes 를 부른다. 마지막 새로고침이 하루보다 오래됐으면 refresh 를 먼저 부른다.
-   - 파일·화면·서버 기능·저장소를 고치기 전에 impact 로 닿는 곳과 같은 곳에서 진행 중인 PR·브랜치·이슈를 보고, 계획에 영향받는 곳을 적는다.
+   - 파일·화면·서버 경로·저장소를 고치기 전에 impact 로 닿는 곳과 같은 곳에서 진행 중인 PR·브랜치·이슈를 보고, 계획에 영향받는 곳을 적는다.
    - 대화 중인 기능을 실행 앱에 표시하려면 app_targets로 대상 ID와 revision을 얻고, 프로젝트·레포·브랜치를 명시해 app_control select로 선택한다. 현재 선택은 app_state로 읽는다. completed만 적용 완료이며 queued/running은 app_command_result로 확인한다.
    - 답에 "후보", "추정", "확인 못 한 것"이 붙은 내용은 사실로 옮기지 않는다.
    - {reply_language(lang)}
 
-4. impact 결과를 계획에 얼마나 자세히 적을지 묻고 3번 단락에 반영한다(닿는 화면 수만 / 화면·서버 기능 목록까지 / 진행 중인 작업까지).
+4. impact 결과를 계획에 얼마나 자세히 적을지 묻고 3번 단락에 반영한다(닿는 화면 수만 / 화면·서버 경로 목록까지 / 진행 중인 작업까지).
 5. 마지막에 바꾼 파일과 바꾼 줄을 보여 준다."""
 
 

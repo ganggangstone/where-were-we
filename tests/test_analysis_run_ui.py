@@ -37,7 +37,7 @@ function element(id) {
 elements.insp=element('insp');elements.analyzeMap=element('analyzeMap');
 const $ = id => elements[id] || null;
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-const PLAN_NAMES = {analysis:'상세 지도',system:'서비스 전체 보기'};
+const PLAN_NAMES = {analysis:'상세 지도',system:'서비스 구성'};
 const connectionDisplayName = id => 'Repository '+id;
 let statusLine='';const setStatus=text=>{statusLine=text;};const tr=text=>text;  // index.html cleans the raw line; here only its placement matters
 const analysisButtonText = () => AnalysisRun.stateLabel();
@@ -110,12 +110,12 @@ const serve=(extra)=>{native=(command,args)=>command==='analysis_run_status'&&ar
         self.check_js(self.BOARD + r"""
 serve();status=null;await open();await AnalysisRun.check();await flush();
 const html=$('insp').innerHTML;
-assert(!html.includes('Full code analysis') && html.includes('Detailed 1') && html.includes('Named 2'),'No second heading; named counts include the detailed unit');
+assert(!html.includes('Full code analysis') && html.includes('Detailed explanation 1') && !html.includes('unit-count'),'No second heading; each state is counted once, in the filters');
 assert(html.includes('Server routes<b>1/2</b><small>Detailed 1</small>') && html.includes('Folders<b>1/3</b></span>'),'A lane counts named units out of units sent to AI and adds detailed ones apart');
 assert(!html.includes('checkFullAccount'),'No account button beside the start when the account works');
-assert(html.includes('Analyze · 3 calls') && html.includes('Map summary sent to Claude') && html.includes('AI interpretations of a map summary only'),'Call count, what is sent and what the AI reads before the click');
-assert(html.includes('Excluded 3') && html.includes('Index limit reached') && html.includes('Files 15/20') && html.includes('Credential files'),'Scope gaps, index limit and exclusion reasons');
-assert(html.includes('Analyzing') && html.includes('No explanation') && html.includes('Failed') && html.includes('Detailed explanation') && html.includes('Named and described'),'Named units are not shown as queued');
+assert(html.includes('Sends a map summary to Claude · 3 Claude requests') && html.includes('AI interpretations of a map summary only'),'Call count, what is sent and what the AI reads before the click');
+assert(html.includes('Excluded files 3') && html.includes('Too many files; read only part') && /Files sent to AI \d+\/20/.test(html) && html.includes('Credential files'),'Scope gaps, index limit and exclusion reasons');
+assert(html.includes('Analyzing') && html.includes('No explanation') && html.includes('t match code') && html.includes('Detailed explanation') && html.includes('Named and described'),'Named units are not shown as queued');
 assert(count('analysis_run_start')===0,'Showing the board costs no model call');
 await $('startFullAnalysis').onclick();await flush();
 const intent=calls.find(c=>c.command==='analysis_run_start').args.scope.intent;
@@ -150,7 +150,7 @@ assert(html.includes('Checking files') && /id="startFullAnalysis" disabled/.test
 assert(count('analysis_run_start')===0,'Waiting costs no model call');
 release();await flush();await flush();await flush();
 html=$('insp').innerHTML;
-assert(!html.includes('Checking files') && html.includes('Analyze · 2 calls') && !/id="startFullAnalysis" disabled/.test(html),'The exact count replaces the waiting note');
+assert(!html.includes('Checking files') && html.includes('Sends a map summary to Claude · 2 Claude requests') && !/id="startFullAnalysis" disabled/.test(html),'The exact count replaces the waiting note');
 assert(calls.filter(c=>c.args && c.args.view==='signals').length===1 && units===2,'One scan request, then the board is read again');
 """)
 
@@ -177,7 +177,7 @@ assert(JSON.stringify(legend())===JSON.stringify(first),'Same legend after reope
 await open();
 status=runRecord('running',{intent:{task:'full',targets:[]},unit_board:unitBoard({announced:{total:3},used:{labeling:1}}),input_stats:{calls:1,bytes:10}});
 await AnalysisRun.check();await flush();
-assert($('cancelFullAnalysis') && !$('startFullAnalysis') && $('insp').innerHTML.includes('AI calls 1/3'),'Run strip with cancel and live call count');
+assert($('cancelFullAnalysis') && !$('startFullAnalysis') && $('insp').innerHTML.includes('Claude requests 1/3'),'Run strip with cancel and live call count');
 unitHandles['unit-filter'].find(b=>b.dataset.unitFilter==='pending').onclick();
 assert($('insp').innerHTML.includes('data-unit-card="2"') && !$('insp').innerHTML.includes('data-unit-card="0"'),'Filter keeps only queued units');
 unitHandles['unit-filter'].find(b=>b.dataset.unitFilter==='all').onclick();
@@ -209,9 +209,9 @@ const serveLocal=(extra)=>{native=(command,args)=>command==='analysis_run_status
         self.check_js(self.LOCAL_BOARD + r"""
 serveLocal();status=null;await open();await AnalysisRun.check();await flush();
 let html=$('insp').innerHTML;
-assert(html.includes('Detailed 2') && html.includes('Checked locally 1') && html.includes('data-state="local"'),'Saved AI units over AI units, local counted apart');
-assert(html.includes('Read locally 18') && html.includes('AI range 7') && html.includes('Local only 5'),'Scope chips come from coverage');
-assert(!$('renewFullAnalysis') && html.includes('Analyze · 4 calls'),'One start button with the board count');
+assert(html.includes('Detailed explanation 2') && html.includes('Checked by the app 1') && html.includes('data-state="local"'),'Saved AI units over AI units, local counted apart');
+assert(html.includes('Files read by the app 18') && html.includes('Files sent to AI 7/') && html.includes('Files checked by the app only 5'),'Scope chips come from coverage');
+assert(!$('renewFullAnalysis') && html.includes('Sends a map summary to Claude · 4 Claude requests'),'One start button with the board count');
 await $('startFullAnalysis').onclick();await flush();
 const intent=calls.find(c=>c.command==='analysis_run_start').args.scope.intent;
 assert(!('max_calls' in intent) && !('renew' in intent),'The start sends no cap');
@@ -299,7 +299,7 @@ assert(ko.includes('분석을 시작하지 못했다.') && ko.includes('「오�
         self.check_js(self.BOARD + r"""
 serve();status=runRecord('running',{intent:{task:'full',targets:[]},unit_board:unitBoard({announced:{total:6},used:{labeling:2,structure:1}})});
 await open();await AnalysisRun.check();await flush();
-assert(AnalysisRun.shortState()==='3/6' && $('insp').innerHTML.includes('AI calls 3/6'),'Header and panel count the same requests: '+AnalysisRun.shortState());
+assert(AnalysisRun.shortState()==='3/6' && $('insp').innerHTML.includes('Claude requests 3/6'),'Header and panel count the same requests: '+AnalysisRun.shortState());
 assert(AnalysisRun.running(),'A running analysis is reported for the header spinner');
 """)
 
@@ -318,7 +318,7 @@ assert(html.includes('Uses →') && html.includes('data-unit-link="1"') && html.
 assert((html.match(/data-linked="1"/g) || []).length===2,'Linked cells are marked in the map');
 unitHandles['unit-open'].find(b=>b.dataset.unitOpen==='3').onclick();await flush();
 html=$('insp').innerHTML;
-assert(html.includes('docs/a.md') && html.includes('Documents 5') && html.includes('AI did not read it'),'Local card lists files and kinds');
+assert(html.includes('docs/a.md') && html.includes('Documents 5') && html.includes('Not sent to the AI'),'Local card lists files and kinds');
 unitHandles['unit-filter'].find(b=>b.dataset.unitFilter==='local').onclick();
 assert($('insp').innerHTML.includes('data-unit-card="3"') && !$('insp').innerHTML.includes('data-unit-card="0"'),'Local legend filter');
 """)
@@ -329,11 +329,11 @@ serveLocal();status=null;await open();await AnalysisRun.check();await flush();
 let html=$('insp').innerHTML;
 for(const id of ['startAppAnalysis','viewAppAnalysis','chooseResourceBatch','openBatchSaved','checkAppAnalysis'])assert(!$(id),'Removed button '+id);
 assert(!html.includes('Create initial overview') && !html.includes('Units added later') && !html.includes('Unit packs'),'No overview button and no zero parts');
-assert(html.includes('Analyze · 4 calls') && html.includes('Map summary sent to Claude') && /<details class="unit-calls" data-read-scope>/.test(html),'One action with decision facts and a collapsed reading range');
+assert(html.includes('Sends a map summary to Claude · 4 Claude requests') && /<details class="unit-calls" data-read-scope>/.test(html),'One action with decision facts and a collapsed reading range');
 const before=calls.length;
 unitHandles['unit-open'].find(b=>b.dataset.unitOpen==='2').onclick();await flush();
 html=$('insp').innerHTML;
-assert(count('analysis_run_start')===0 && html.includes('AI explanation · 1 call') && html.includes('data-unit-explain="[&quot;service&quot;,&quot;route:/c&quot;]"'),'Opening a card starts nothing and offers one request');
+assert(count('analysis_run_start')===0 && html.includes('Explain with AI') && html.includes('Sends this code to Claude · 1 Claude request') && html.includes('data-unit-explain="[&quot;service&quot;,&quot;route:/c&quot;]"'),'Opening a card starts nothing and offers one request');
 assert(!calls.slice(before).some(c=>c.command==='analysis_run_start'),'Card open makes no run');
 await unitHandles['unit-explain'].find(b=>b.dataset.unitExplain==='["service","route:/c"]').onclick();await flush();
 const intent=calls.find(c=>c.command==='analysis_run_start').args.scope.intent;
@@ -364,7 +364,7 @@ let html=$('insp').innerHTML;
 assert($('cancelFullAnalysis') && !$('startFullAnalysis') && html.includes('Analyzing') && !html.includes('max 0'),'Live card run shows working and no empty limit');
 status=runRecord('completed',{intent,unit_board:localBoard()});await AnalysisRun.check();await flush();await flush();
 html=$('insp').innerHTML;
-assert($('startFullAnalysis') && html.includes('Analyze · 4 calls'),'After it ends the main action reads the static board again');
+assert($('startFullAnalysis') && html.includes('Sends a map summary to Claude · 4 Claude requests'),'After it ends the main action reads the static board again');
 """)
 
     def test_card_explain_targets_its_unit_shows_the_run_and_reads_the_saved_detail(self):
@@ -504,15 +504,15 @@ assert(calls.filter(c=>c.args && c.args.view==='units').length===before+1 && $('
     def test_open_panel_notices_a_run_started_elsewhere_and_shows_its_saved_result(self):
         self.check_js(self.BOARD + r"""
 serve();status=null;await open();await AnalysisRun.check();await flush();
-assert($('insp').innerHTML.includes('Analyze · 3 calls'),'Idle board before the outside run');
+assert($('insp').innerHTML.includes('Sends a map summary to Claude · 3 Claude requests'),'Idle board before the outside run');
 const full=(state,extra)=>({...runRecord(state),intent:{task:'full',targets:[]},repository:'',...extra});
 status=full('running',{unit_board:unitBoard({announced:{total:3},used:{labeling:1}})});
 await tick();await flush();
 assert(calls.some(c=>c.args && c.args.view==='latest'),'The idle panel reads only the latest run id and state');
-assert($('insp').innerHTML.includes('cancelFullAnalysis') && $('insp').innerHTML.includes('AI calls 1/3'),'The run started elsewhere shows as running');
+assert($('insp').innerHTML.includes('cancelFullAnalysis') && $('insp').innerHTML.includes('Claude requests 1/3'),'The run started elsewhere shows as running');
 status=full('completed',{unit_board:unitBoard({calls:{total:0}})});native=(command,args)=>command==='analysis_run_status'&&args.view==='units'?unitBoard({calls:{total:0}}):undefined;
 for(let i=0;i<3;i++)await tick();
-assert($('insp').innerHTML.includes('Nothing left to analyze') && !$('insp').innerHTML.includes('Analyze · 3 calls'),'After it finishes, the board shows the saved result');
+assert($('insp').innerHTML.includes('Nothing left to analyze') && !$('insp').innerHTML.includes('Sends a map summary to Claude · 3 Claude requests'),'After it finishes, the board shows the saved result');
 """)
 
     def test_a_running_single_task_does_not_also_say_nothing_is_left(self):
@@ -567,7 +567,7 @@ native=(command,args)=>command==='analysis_run_status'&&args.view==='units'?name
 provider={providers:[{provider:'claude',available:false,error_code:'CLI_NOT_INSTALLED'}]};status=null;await open();await flush();
 let html=$('insp').innerHTML;
 assert(!html.includes('startFullAnalysis') && html.includes('checkFullAccount') && html.includes('Claude Code is missing.'),'An account problem shows its message and the check in place of the start');
-assert(html.includes('Named 1') && !html.includes('Detailed') && html.includes('Folders<b>1/1</b></span>'),'Zero detailed explanations are not shown');
+assert(html.includes('Named and described 1') && !html.includes('Detailed') && html.includes('Folders<b>1/1</b></span>'),'Zero detailed explanations are not shown');
 provider=available;$('checkFullAccount').onclick();await flush();
 html=$('insp').innerHTML;
 assert(html.includes('id="startFullAnalysis"') && !html.includes('checkFullAccount'),'After the account works there is one button');
@@ -588,7 +588,7 @@ assert(AnalysisRun.shortState()==='','An outdated detailed explanation alone is 
         self.check_js(self.BOARD + r"""
 S.lang='ko';serve();status=null;await open();await AnalysisRun.check();await flush();
 const html=$('insp').innerHTML;
-for(const word of ['분석 중','설명 없음','자세한 설명 있음','이름·설명 있음','분석하기 · 호출 3회','색인 한도 도달','제외 3'])assert(html.includes(word),'Korean label '+word);
+for(const word of ['분석 중','설명 없음','자세한 설명 있음','이름·설명 있음','Claude 요청 3번','파일이 많아 일부만 읽었다','제외한 파일 3'])assert(html.includes(word),'Korean label '+word);
 assert(!/해요|이에요|예요|할게요/.test(html),'No informal ending');
 """)
 
@@ -598,7 +598,7 @@ const briefing={task:'briefing',targets:[]};S.analysisChoice={task:'briefing_req
 await flush();status=runRecord('running',{intent:briefing,completed_tasks:[{task:'briefing'}],input_stats:{calls:4,bytes:12000}});
 await open();await AnalysisRun.check();await flush();
 assert($('insp').innerHTML.includes('1/2 tasks saved'),'Saved task count');
-assert($('insp').innerHTML.includes('Input calls: 4'),'Input calls are not saved tasks');
+assert($('insp').innerHTML.includes('4 Claude requests · '),'Input calls are not saved tasks');
 status=runRecord('failed',{intent:briefing});
 S.analysisChoice={task:'resource_batch',maxCalls:1};AnalysisRun.open();await flush();
 assert($('startAppAnalysis') && !$('retryAppAnalysis'),'Another intent is not offered as this request’s retry');
@@ -621,7 +621,7 @@ assert(started.scope.repository==='backend' && started.scope.intent.task==='over
         self.check_js(r'''
 S.maps={dev:{structure_indexes:[{repository:'web',service_flow:{feature_groups:[{resource:'/one'},{resource:'/two'}]}}]}};
 S.analysisChoice={task:'resource_batch',detailTarget:'',maxCalls:2};await open();await flush();
-assert(count('analysis_run_start')===0 && $('insp').innerHTML.includes('Server route groups: 2 · Up to 2 AI calls'),'The batch shows its cost boundary before starting');
+assert(count('analysis_run_start')===0 && $('insp').innerHTML.includes('Server route groups: 2 · Up to 2 Claude requests'),'The batch shows its cost boundary before starting');
 S.maps.dev.structure_indexes[0].service_flow.feature_groups.push({resource:'/three'});
 await $('startAppAnalysis').onclick();
 const args=calls.find(c=>c.command==='analysis_run_start').args;
@@ -649,7 +649,7 @@ await AnalysisRun.check();assert(calls.filter(c=>c.command==='analysis_run_statu
     def test_initial_overview_and_full_analysis_have_distinct_explicit_buttons(self):
         self.check_js(r'''
 await open();
-assert(!$('startFullAnalysis') && $('insp').innerHTML.includes('1 AI call') && $('insp').innerHTML.includes('Create initial overview'),'Scope and call bound visible');
+assert(!$('startFullAnalysis') && $('insp').innerHTML.includes('1 Claude request') && $('insp').innerHTML.includes('Create initial overview'),'Scope and call bound visible');
 await $('startAppAnalysis').onclick();await flush();
 assert(calls.filter(c=>c.command==='analysis_run_start').at(-1).args.scope.intent.task==='overview','Default button requests the bounded overview');
 status=null;await AnalysisRun.check();
@@ -743,8 +743,8 @@ assert(!calls.some(c=>c.command==='refresh'),'Switching scopes never collects');
     def test_interruption_distinguishes_possible_redelivery_before_explicit_retry(self):
         self.check_js(r'''
 status=runRecord('failed',{error:{code:'interrupted'},input_stats:{calls:1}});
-await flush();await AnalysisRun.check();await open();assert($('retryDeliveryWarning') && $('retryAppAnalysis') && $('insp').innerHTML.includes('aria-describedby="retryDeliveryWarning"') && $('insp').innerHTML.includes('Retrying may send it again.'),'Provider delivery uncertainty accompanies retry');
-S.lang='ko';status.lang=S.lang;AnalysisRun.syncScope();await flush();assert($('insp').innerHTML.includes('같은 코드가 Claude로 한 번 더 갈 수 있다.'),'Korean warning');
+await flush();await AnalysisRun.check();await open();assert($('retryDeliveryWarning') && $('retryAppAnalysis') && $('insp').innerHTML.includes('aria-describedby="retryDeliveryWarning"') && $('insp').innerHTML.includes('Retry with current code may send it again.'),'Provider delivery uncertainty accompanies retry');
+S.lang='ko';status.lang=S.lang;AnalysisRun.syncScope();await flush();assert($('insp').innerHTML.includes('같은 코드가 Claude에 한 번 더 갈 수 있다.'),'Korean warning');
 status.state='cancelled';status.error=null;await AnalysisRun.check();assert(!$('retryDeliveryWarning'),'Manual cancellation has no lost-worker warning');
 status.state='failed';status.error={code:'interrupted'};status.input_stats.calls=0;await AnalysisRun.check();assert(!$('retryDeliveryWarning'),'Startup before a model attempt has no duplicate-delivery warning');
 status.error={code:'invalid_result'};status.input_stats.calls=1;await AnalysisRun.check();assert(!$('retryDeliveryWarning') && !count('analysis_run_retry'),'A different error or viewing warnings cannot retry');

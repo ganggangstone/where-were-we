@@ -362,7 +362,7 @@ window.__TAURI__={core:{invoke:async(command,args)=>{
   render=()=>{if(S.agentPrompt)renderAgentPrompt();};
   Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{}},configurable:true});
   await requestAgentAction('make_system');
-  assert($('cpAgent').textContent==='Copy request' && $('checkAnalysisResults'),'Use the chosen existing-pane sequence');
+  assert($('cpAgent').textContent==='Copy message for your AI' && $('checkAnalysisResults'),'Use the chosen existing-pane sequence');
   await $('cpAgent').onclick();
   assert(!$('analysisResultState').textContent.includes('result saved'),'Copying must not imply saved or running analysis');
   analysisBundle={project:{repositories:[{id:'web',results:{dev:{system:null}}}]},dev:{repo:'/demo/web',screens:[]},main:null,changes:{last_refresh:'must-not-replace'},branch_details:{}};
@@ -383,7 +383,7 @@ window.__TAURI__={core:{invoke:async(command,args)=>{
   resultReadFailure=false;S.lang='ko';renderAgentPrompt();
   assert(!$('cpAgent') || !$('checkAnalysisResults'),'An English request is not shown as the Korean one');
   await requestAgentAction('make_system');
-  assert($('insp').textContent.includes('요청 복사') && $('checkAnalysisResults'),'Korean shows the same result-only path');
+  assert($('insp').textContent.includes('AI에 보낼 글 복사') && $('checkAnalysisResults'),'Korean shows the same result-only path');
   S.lang='en';await requestAgentAction('make_system'); // back to an English request for the English checks below
   assert(tr('AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.')==='Paste into your AI chat to run.' && tr('분석 화면에서 바로 분석하거나 AI에 보낼 글을 만들 수 있다.').includes('analysis panel'),'Request wording separates preparing a request from analyzing in the app');
   analysisBundle.project.repositories[0].results.dev.system={version:'proposal',commit:'abc',stale:false,proposal:true};

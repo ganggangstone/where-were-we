@@ -63,8 +63,8 @@ try{
   assert(!visibleText(pane).includes(S.agentPrompt),'Setup instructions are collapsed until requested');assert($('cpAgent')&&!$('cpAgent').disabled,'Copy stays available');assert($('openConnectionDiagnostic'),'Diagnostics stays available');
   S.agentPurpose='analysis';S.analysisRequest={state:'prepared'};renderAgentPrompt();
   text=visibleText(pane);const visibleButtons=()=>[...pane.querySelectorAll('button')].filter(b=>b.checkVisibility());
-  assert(visibleButtons().filter(b=>b.classList.contains('primary')).map(b=>b.id).join()==='cpAgent'&&text.includes(tr('요청 복사')),'One primary copy action');
-  assert(!text.includes(tr('요청 복사됨'))&&text.includes(tr('준비한 글을 AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.')),'No copy is claimed before one happened');
+  assert(visibleButtons().filter(b=>b.classList.contains('primary')).map(b=>b.id).join()==='cpAgent'&&text.includes(tr('AI에 보낼 글 복사')),'One primary copy action');
+  assert(!text.includes(tr('복사됨'))&&text.includes(tr('준비한 글을 AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.')),'No copy is claimed before one happened');
   assert(!pane.querySelector('.request-steps')&&!/[123]\. /.test(text),'No numbered step cards');
   assert(!visibleButtons().some(b=>b.dataset.analysisTask),'Other analyses are collapsed after a request is prepared');
   assert(visibleButtons().includes($('checkAnalysisResults'))&&!$('checkAnalysisResults').classList.contains('primary'),'Result refresh is visible and secondary before copying');

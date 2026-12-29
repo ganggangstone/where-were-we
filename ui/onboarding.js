@@ -1,7 +1,7 @@
 /* First-run guide: a full-window modal dialog over the workspace. It only calls the existing project editor,
    setup prompt, connection diagnostics, refresh and analysis panel, and never changes the workspace by itself. */
 const GUIDE_KEY='where-were-we.onboarding';
-const GUIDE_STEPS=['시작','AI에게 맡기기','연결한 저장소','첫 분석'];
+const GUIDE_STEPS=['시작','AI에 연결 맡기기','연결한 저장소','첫 분석'];
 const G={step:0,run:0,setup:null,copied:false,connection:null,token:0,opener:null,readError:false,reading:false,plan:null,await:null,session:0};
 const GUIDE_POLL_MS=6000;
 let guideMemory=null;
@@ -63,12 +63,12 @@ function guideBody(){
   if(G.step===2)return `<h2 id="guideTitle" tabindex="-1">${tr('연결한 저장소')}</h2>
     <p role="status" id="guideProjectState">${S.project?`<span class="dot ok"></span>${tr('연결한 서비스: ')}${esc(S.project)}`:tr('아직 연결한 서비스가 없다. AI 채팅에서 연결을 마치면 여기에 지도가 나온다.')}</p>
     ${S.project?`<ul>${guideCodes().map(guideCodeLine).join('')}</ul>`:''}
-    <div class="ctl">${S.project?`<button class="btn primary" id="guideNext">${tr('다음')}</button>`:`<button class="btn primary" id="guideToAgent">${tr('AI에게 맡기기')}</button>`}${guideManual()}</div>`;
-  if(G.step===1)return `<h2 id="guideTitle" tabindex="-1">${tr('작업하던 AI에 연결 맡기기')}</h2>
-    <p class="s">${tr('첫 분석은 연결한 AI의 요금과 사용 한도를 따른다.')} ${tr('확인한 뒤에 분석 시작')}</p>
+    <div class="ctl">${S.project?`<button class="btn primary" id="guideNext">${tr('다음')}</button>`:`<button class="btn primary" id="guideToAgent">${tr('AI에 연결 맡기기')}</button>`}${guideManual()}</div>`;
+  if(G.step===1)return `<h2 id="guideTitle" tabindex="-1">${tr('AI에 연결 맡기기')}</h2>
+    <ul class="s"><li>${tr('아래 글을 복사해 작업하던 AI 채팅에 붙여 넣는다.')}</li><li>${tr('분석은 확인한 뒤에 시작하며, 연결한 AI의 요금과 사용 한도를 따른다.')}</li></ul>
     ${G.setupError?.run===G.run?noticeHtml({title:tr('AI에 보낼 글을 만들지 못했다.'),line:tr('「AI에 보낼 글 복사」를 다시 누르면 다시 만든다.'),raw:G.setupError.raw}):''}
     <div class="ctl"><button class="btn ${G.connection?'quiet':'primary'}" id="guideCopySetup" ${busyAttr(G.making===G.run)}>${tr('AI에 보낼 글 복사')}</button><span id="guideCopyState" role="status">${G.copied?tr('복사했다. 작업하던 AI 채팅에 붙여 넣으면 보낼 수 있다.'):''}</span></div>
-    ${G.setup?helpDetails(`<pre class="prompt mono">${esc(G.setup.text)}</pre>`,'연결 안내 보기'):''}
+    ${G.setup?helpDetails(`<pre class="prompt mono">${esc(G.setup.text)}</pre>`,'AI에 보낼 글 보기'):''}
     <div class="ctl">${guideManual()}</div>
     ${G.connection?'':`<div class="ctl"><button class="btn" id="guideDiagnose">${tr('연결 진단')}</button></div>`}<div id="guideConnection"></div>
 `;
@@ -76,16 +76,16 @@ function guideBody(){
 }
 function guideAnalysisBody(m){
   const a=guideAnalysisState(),done=a.state==='done';
-  const status=!S.project?tr('서비스 연결 필요'):!m?tr('아직 지도가 없다.'):`${tr(GUIDE_ANALYSIS_TEXT[a.state])}${done?` <span class="chip ok">${tr('완료')}</span>`:''}`;
+  const status=!S.project?tr('아직 연결한 서비스가 없다.'):!m?tr('아직 지도가 없다.'):`${tr(GUIDE_ANALYSIS_TEXT[a.state])}${done?` <span class="chip ok">${tr('완료')}</span>`:''}`;
   const codes=m && a.codes.length?`<ul>${a.codes.map(c=>`<li data-guide-code><b>${esc(c.name)}</b> · ${tr(GUIDE_CODE_ANALYSIS[c.state])}</li>`).join('')}</ul>`:'';
   const plan=a.state==='remaining'?planSummary({remaining:a.plan.tasks,tasks:[],blocked:a.plan.blocked}):'';
   // 실패는 이 단계 맨 위 상자로. 지도를 만들지 못한 이유는 머리글 아래 상자와 같은 글을 쓴다(원문은 그 상자의 「오류 내용」).
   const failed=!m && S.project && $('notices').querySelector('.notice.fail .notice-body');
   const error=G.readError?noticeHtml({title:tr('저장한 결과를 읽지 못했다.'),line:tr('「결과 확인」을 다시 누르면 다시 읽는다.')}):failed?noticeHtml({title:failed.textContent}):'';
-  const buttons=!S.project?`<button class="btn primary" id="guideToProject">${tr('AI에게 맡기기')}</button>`
+  const buttons=!S.project?`<button class="btn primary" id="guideToProject">${tr('AI에 연결 맡기기')}</button>`
     :!m?`<button class="btn primary" id="guideRefresh" ${S.refreshing?busyAttr(true):$('refresh').disabled?'disabled':''}>${tr('↻ 지도 만들기')}</button>`
     :done?`<button class="btn primary" id="guideFinish">${tr('분석 결과 보기')}</button>`
-    :`<button class="btn primary" id="guideReadNow" ${busyAttr(G.reading)}>${tr('결과 확인')}</button><button class="btn quiet" id="guideAnalysis">${tr(['missing','language','stale'].includes(a.state)?'AI에 분석 맡기기':'남은 분석을 AI에 맡기기')}</button>`;
+    :`<button class="btn primary" id="guideReadNow" ${busyAttr(G.reading)}>${tr('결과 확인')}</button><button class="btn quiet" id="guideAnalysis">${tr('분석하기')}</button>`;
   return `<h2 id="guideTitle" tabindex="-1">${tr('첫 분석')}</h2>${error}
     <p role="status" id="guideMapState">${status}</p>${codes}${plan}
     <div class="ctl">${buttons}</div>`;

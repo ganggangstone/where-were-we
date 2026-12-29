@@ -280,7 +280,7 @@ class Guide(unittest.TestCase):
         self.check(r"""
  $('guideNext').click();
  const step=$('guide').querySelector('.guide-step'),text=step.innerText;
- const cost=tr('첫 분석은 연결한 AI의 요금과 사용 한도를 따른다.'),button=tr('AI에 보낼 글 복사');
+ const cost=tr('분석은 확인한 뒤에 시작하며, 연결한 AI의 요금과 사용 한도를 따른다.'),button=tr('AI에 보낼 글 복사');
  assert(text.includes(cost),'Says the AI cost before copying');
  assert(text.indexOf(cost)<text.indexOf(button),'Cost is stated before the copy button');
  if(S.lang==='en')assert(!/[가-힣]/.test(text),'English step has no Korean: '+text);
@@ -634,7 +634,7 @@ class Flows(unittest.TestCase):
  S.view='map';S.sel='web::/items';S.open=null;render();
  assert(!$('mk'),'Fresh steps leave nothing to press');
  api.results={dev:{steps:{'app/items.py::save_item':{stale:true}}}};render();
- assert($('mk') && $('mk').textContent===tr('이 동작의 과정 알아보기 (1개 남음)'),'Stale steps count as left: '+$('mk')?.textContent);
+ assert($('mk') && $('mk').textContent===(S.lang==='en'?'Explain action steps · 1 server request':'동작 과정 알아보기 · 서버 요청 1개'),'Stale steps count as left: '+$('mk')?.textContent);
  document.querySelector('[data-req]').click();await wait();
  const again=document.querySelector('[data-mk]');
  assert(again && again.textContent===tr('다시 분석 요청') && $('insp').querySelector('.step'),'The stale request keeps its steps and offers re-analysis');
@@ -748,7 +748,7 @@ class Flows(unittest.TestCase):
  if($('guide').open)closeGuide('skipped');editProject(true);$('projectName').value='Lumen';document.querySelector('[data-field="path"]').value='https://github.com/example/web';
  window.configuredBundle=null;$('saveProject').click();for(let i=0;i<80 && S.agentPurpose!=='analysis';i++)await wait();await wait();
  assert(S.project==='Lumen' && window.calls.some(c=>c.command==='refresh'),'GitHub code was collected on save');
- assert(S.agentPurpose==='analysis' && S.analysisRequest?.handoff==='First request' && pane().includes(tr('요청 복사')),'The analysis request is shown right after connecting');
+ assert(S.agentPurpose==='analysis' && S.analysisRequest?.handoff==='First request' && pane().includes(tr('AI에 보낼 글 복사')),'The analysis request is shown right after connecting');
  assert(window.copied===undefined,'Nothing is copied or run by itself');
  // A local folder is not collected on save: the status names the next step, and that first refresh opens the request.
  S.agentPrompt=null;S.agentPurpose=null;render();
@@ -760,7 +760,7 @@ class Flows(unittest.TestCase):
  // The plan now lists the first tasks of the code that was just added, under the id the editor gave it.
  window.planResult={...window.planResult,tasks:[{repository:S.openRequestFor.ids[0],task:'analysis',commit:'aaaaaaaa1111'}]};
  window.mutateBundle=null;await doRefresh();await wait();
- assert(S.agentPurpose==='analysis' && pane().includes(tr('요청 복사')),'The first refresh of a new connection opens the request');
+ assert(S.agentPurpose==='analysis' && pane().includes(tr('AI에 보낼 글 복사')),'The first refresh of a new connection opens the request');
  S.agentPrompt=null;S.agentPurpose=null;render();await doRefresh();await wait();
  assert(S.agentPurpose!=='analysis' && S.analysisRequest?.handoff==='First request','Later refreshes prepare quietly as before');
 ''',query='&empty=1')
@@ -785,7 +785,7 @@ class Flows(unittest.TestCase):
  window.planResult={tasks:[{repository:'extra',task:'analysis',commit:'ffffffff6666'}],blocked:[],requirements:[{repository:'extra',task:'analysis',before:null,commit:'ffffffff6666'}],handoff:'Extra request',up_to_date:false};
  $('repository').value='';$('repository').dispatchEvent(new Event('change'));for(let i=0;i<50 && S.repository!=='';i++)await wait();await wait();
  await doRefresh();await wait();
- assert(S.agentPurpose==='analysis' && S.analysisRequest?.handoff==='Extra request' && pane().includes(tr('요청 복사')),'The new code\'s first tasks open the request');
+ assert(S.agentPurpose==='analysis' && S.analysisRequest?.handoff==='Extra request' && pane().includes(tr('AI에 보낼 글 복사')),'The new code\'s first tasks open the request');
  assert(!S.openRequestFor,'The marker is consumed once');
  S.agentPrompt=null;S.agentPurpose=null;render();await doRefresh();await wait();
  assert(S.agentPurpose!=='analysis','The next refresh stays quiet');
@@ -794,7 +794,7 @@ class Flows(unittest.TestCase):
     def test_stale_button_names_are_not_shown(self):
         self.check(r'''
  window.mutateBundle=b=>{b.project.repositories=[];b.dev=null;b.main=null;};await loadProject('Second',false,'');await wait();
- await doRefresh();assert($('notices').querySelector('[data-notice="refresh"] .notice-title').textContent===tr('연결한 저장소가 없다. 「저장소 추가·수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.'),'No-code notice names the real button: '+$('notices').textContent);
+ await doRefresh();assert($('notices').querySelector('[data-notice="refresh"] .notice-title').textContent===tr('연결한 저장소가 없다. 「연결한 저장소 수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.'),'No-code notice names the real button: '+$('notices').textContent);
  window.mutateBundle=null;await loadProject('Second',false,'');await wait();
  assert(!$('branch').querySelector('[data-b=main]').title && $('manageRepositories'),'An unconfigured version has no redundant tooltip and can still be set');
  const table=[...Object.keys(UI_EN),...Object.values(UI_EN)].join('\n');
@@ -807,16 +807,16 @@ class Flows(unittest.TestCase):
  // Both ways are available without starting analysis.
  assert(main().includes(tr('저장소 연결하기')) && !main().includes(tr('살펴볼 저장소 선택')),'Entry offers the two choices without a duplicate prompt: '+main());
  assert(!window.calls.some(c=>c.command==='analysis_run_start'),'Opening the app does not run AI');
- assert($('startWithAI').textContent===tr('작업하던 AI에게 맡기기') && $('startProject').textContent===tr('저장소 위치를 직접 입력'),'The two ways name what each one does');
+ assert($('startWithAI').textContent===tr('AI에 연결 맡기기') && $('startProject').textContent===tr('저장소 위치를 직접 입력'),'The two ways name what each one does');
  assert($('newProject').title===tr('다른 서비스 추가'),'The header plus adds another service');
- $('startProject').click();const d=$('project-dialog');assert(d.open && d.querySelector('h2').textContent===tr('살펴볼 저장소 추가'),'The editor is about code to explore');
+ $('startProject').click();const d=$('project-dialog');assert(d.open && d.querySelector('h2').textContent===tr('서비스 추가'),'The editor is about code to explore');
  assert($('projectName').closest('label')?.textContent.includes(tr('서비스 이름')),'The service name field has a label');
  assert($('saveProject').textContent===tr('저장'),'Saving is called saving');
  document.querySelector('[data-field="path"]').value='/fictional/lumen-web';
  $('saveProject').click();for(let i=0;i<80 && !S.project;i++)await wait();await wait();
  assert(S.project==='lumen-web' && window.savedProjects.includes('lumen-web'),'An empty service name falls back to the first code name: '+S.project);
- assert($('manageRepositories').textContent===tr('저장소 추가·수정'),'The code bar button says add or edit code');
- $('manageRepositories').click();assert(d.querySelector('h2').textContent===tr('살펴보는 저장소') && !d.textContent.includes(tr('기본값: 첫 저장소 이름')),'Editing names the explored code without the default hint');d.close();
+ assert($('manageRepositories').textContent===tr('연결한 저장소 수정'),'The code bar button says add or edit code');
+ $('manageRepositories').click();assert(d.querySelector('h2').textContent===tr('연결한 저장소') && !d.textContent.includes(tr('기본값: 첫 저장소 이름')),'Editing names the explored code without the default hint');d.close();
  assert($('analyzeMap').textContent.startsWith(tr('분석하기')),'The AI button says what the AI makes: '+$('analyzeMap').textContent);
  $('analyzeMap').click();assert(pane().includes(tr('분석하기')) && $('insp').querySelector('[data-analysis-task=analysis_plan]'),'The panel offers a message for the AI chat');
 ''',query='&empty=1')
@@ -840,7 +840,7 @@ class Flows(unittest.TestCase):
         source=(ROOT/'ui/index.html').read_text();run=(ROOT/'ui/analysis-run.js').read_text()
         code=source[source.index('const UI_EN = {'):source.index('function ui(parts')]
         terms={'저장소':'Repository','브랜치':'Branch','서버 요청':'Server requests','서버 경로':'Server routes','외부 서비스':'External services','병합한 PR':'Merged PRs','열린 이슈':'Open issue','커밋':'Commit'}
-        strings=[*terms,'관련 코드','근거','아직 서비스 전체 그림이 없다.','예: 로그인 화면','코드를 읽지 못했다. 새로고침하면 다시 읽는다.','작업하던 AI가 앱에 연결됐다.','코드를 읽지 못했다. 새로고침하면 다시 읽는다.','아직 연결한 서비스가 없다. AI 채팅에서 연결을 마치면 여기에 지도가 나온다.','저장소 간 서버 요청 (베타)','이 서버 경로의 AI 설명 (베타)','분석하기','코드가 부름','같은 파일을 다른 버전으로 씀','읽기 규칙','읽은 언어 없음','JS/TS 상대 경로 import·재내보내기','이 저장소에서 화면을 찾지 못했다.','이 저장소에서 서버가 저장하는 데이터를 찾지 못했다.','이 저장소에 묶을 화면이 없다.','일부 설명에 쓰인 코드가 바뀌었다. 「분석하기」로 설명을 다시 만들 수 있다.','요청을 보냄','연결 설정에서 지정','코드에서 찾은 연결','가져다 씀','맨 위 폴더','한 저장소가 다른 저장소의 서버를 쓰면 선으로 잇는다.','파일을 종류별로 나눈 그림이다.']
+        strings=[*terms,'관련 코드','근거','아직 서비스 구성이 없다.','예: 로그인 화면','코드를 읽지 못했다. 새로고침하면 다시 읽는다.','작업하던 AI가 앱에 연결됐다.','코드를 읽지 못했다. 새로고침하면 다시 읽는다.','아직 연결한 서비스가 없다. AI 채팅에서 연결을 마치면 여기에 지도가 나온다.','저장소 간 서버 요청 (베타)','이 서버 경로의 AI 설명 (베타)','분석하기','코드가 부름','같은 파일을 다른 버전으로 씀','읽기 규칙','읽은 언어 없음','JS/TS 상대 경로 import·재내보내기','이 저장소에서 화면을 찾지 못했다.','이 저장소에서 서버가 저장하는 데이터를 찾지 못했다.','이 저장소에 묶을 화면이 없다.','일부 설명에 쓰인 코드가 바뀌었다. 「분석하기」로 설명을 다시 만들 수 있다.','요청을 보냄','연결 설정에서 지정','코드에서 찾은 연결','가져다 씀','맨 위 폴더','AI 분석 전 기본 구조','화면을 주소별로 모았다. 「분석하기」를 누르면 하는 일별로 묶는다.']
         script=code+f";const S={{lang:'en'}};console.log(JSON.stringify({json.dumps(strings,ensure_ascii=False)}.map(tr)))"
         result=subprocess.run([shutil.which('node'),'-e',script],capture_output=True,text=True,timeout=60)
         self.assertEqual(result.returncode,0,result.stderr)
@@ -849,14 +849,14 @@ class Flows(unittest.TestCase):
         for ko,en in rendered.items():
             self.assertFalse(re.search('[가-힣]',en),(ko,en))
             self.assertNotEqual(ko,en)
-        for ko,en in (('이름·설명 있음','Named and described'),('자세한 설명 있음','Detailed explanation'),('이름·설명','Named'),('자세한 설명','Detailed'),('내장 읽기 규칙이 없는 언어는 먼저 읽기 규칙을 받아 연결을 읽는다.','Languages without built-in readers first get reading rules, then their connections are read.')):
+        for ko,en in (('이름·설명 있음','Named and described'),('자세한 설명 있음','Detailed explanation'),('내장 읽기 규칙이 없는 언어는 먼저 읽기 규칙을 받아 연결을 읽는다.','Languages without built-in readers first get reading rules, then their connections are read.')):
             self.assertIn(f"'{ko}','{en}'",run)
 
     def test_halved_text_labels_are_translated_and_keep_the_plain_style(self):
         index=(ROOT/'ui/index.html').read_text();run=(ROOT/'ui/analysis-run.js').read_text()
         before=index[:index.index('const UI_PATTERN')]
-        for key in ('베타','자동 분석','AI 채팅에 요청','요금·한도: 연결한 AI'):
-            self.assertIn(f"'{key}':",before,key)
+        for key in ('베타','자동 분석','AI에 보낼 글','요금·한도: 연결한 AI'):
+            self.assertTrue(f"'{key}':" in before or f'"{key}":' in before,key)
         pairs=re.findall(r"text\('((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\)",run)
         self.assertGreater(len(pairs),100)
         for ko,en in pairs:
@@ -868,7 +868,7 @@ class Flows(unittest.TestCase):
     def test_code_buttons_name_the_code_and_keep_the_existing_selection(self):
         self.check(r'''
  const bar=$('branch');assert(bar.getAttribute('aria-label')===tr('지도에 표시할 브랜치'),'Code selector has a plain label');
- assert(bar.previousElementSibling.textContent===tr('표시 브랜치'),'Label is visible beside the buttons');
+ assert(bar.previousElementSibling.textContent===tr('지도에 표시할 브랜치'),'Label is visible beside the buttons');
  assert(bar.querySelector('[data-b=dev]').textContent==='HEAD','First button names its actual ref');
  assert(bar.querySelector('[data-b=main]').textContent==='v1.0','Second button names its actual ref');
  S.projectInfo.repositories[1].refs.dev='origin/next';renderRepositories();
@@ -1002,7 +1002,7 @@ class Flows(unittest.TestCase):
  target.value='web';target.dispatchEvent(new Event('change'));
  document.querySelector('[data-analysis-task="analysis_request"]').click();await new Promise(r=>setTimeout(r,20));
  assert(calls.some(c=>c.command==='analysis_request' && c.args.repository==='web'),'Request goes to the chosen code');
- assert(pane().includes(tr('요청 복사')),'The prepared request is shown');
+ assert(pane().includes(tr('AI에 보낼 글 복사')),'The prepared request is shown');
  S.view='sys';S.system=null;S.branchDetails=null;render();assert(!$('remakeSys') && $('analyzeMap').textContent.startsWith(tr('분석하기')),'The structure points to 분석하기 instead of its own button');$('analyzeMap').click();await new Promise(r=>setTimeout(r,20));
  assert(!$('status').textContent && !calls.some(c=>c.command==='analysis_plan'),'Contextual buttons open the panel without preparing a request');
  document.querySelector('[data-analysis-task="analysis_plan"]').click();await new Promise(r=>setTimeout(r,20));
@@ -1022,7 +1022,7 @@ class Flows(unittest.TestCase):
  assert(S.agentPurpose==='analysis' && !calls.some(c=>['analysis_plan','suggest_groups','analysis_run_start'].includes(c.command)),'Grouping opens the panel without preparing or starting analysis');
  document.querySelector('[data-analysis-task="analysis_plan"]').click();await wait();
  assert(calls.filter(c=>c.command==='analysis_plan').length===1 && !calls.some(c=>c.command==='suggest_groups'),'Grouping uses the unified request');
- assert(pane().includes(tr('요청 복사')) && S.analysisRequest.handoff==='Unified handoff','One handoff is shown');
+ assert(pane().includes(tr('AI에 보낼 글 복사')) && S.analysisRequest.handoff==='Unified handoff','One handoff is shown');
  assert(pane().includes(tr('요청할 분석: ')) && pane().includes(tr('AI에 맡기지 못한 분석: ')) && pane().includes(tr('설정이나 코드가 바뀌었다. 새로고침하면 다시 분석할 수 있다.')),'Queued, blocked and refresh-needed work is listed');
  assert($('insp').textContent.includes('Refresh after configuration changes first'),'The raw reason stays available');
  await $('cpAgent').onclick();assert(window.copied==='Unified handoff','Only an explicit copy writes the clipboard');
@@ -1089,7 +1089,7 @@ class Flows(unittest.TestCase):
  assert(!$('checkAnalysisResults'),'Browsing replaced the panel');
  assert(!$('analyzeMap').innerText.includes(tr('요청 준비됨')),'The chat request state stays off the Analyze button');
  $('analyzeMap').click();
- assert($('checkAnalysisResults') && pane().includes(tr('요청 복사')),'The same request reopens with the result check');
+ assert($('checkAnalysisResults') && pane().includes(tr('AI에 보낼 글 복사')),'The same request reopens with the result check');
 ''')
 
     def test_versions_show_the_configured_refs_instead_of_production_or_development(self):
@@ -1544,7 +1544,7 @@ class Flows(unittest.TestCase):
  m.cross_repository_connections=[{method:'GET',path:'/items',client:{repository:'web',commit:'aaaaaaaa1111',file:'ui/app.py',line:4},server:{repository:'api',commit:'aaaaaaaa1111',file:'srv/main.py',line:9}}];
  render();
  const sys=$('sys');assert(sys && sys.querySelectorAll('.card').length===2,'One card per connected code');
- const lead=$('map').querySelector('p.lead[data-local-system]');assert(lead && lead.textContent===tr('한 저장소가 다른 저장소의 서버를 쓰면 선으로 잇는다.') && !/해요/.test(lead.textContent),'A plain sentence above the picture identifies the picture');
+ const lead=$('map').querySelector('[data-local-system]');assert(lead && lead.textContent===tr('AI 분석 전 기본 구조') && !$('map').querySelector('p.lead'),'A chip says the picture is the basic one before AI analysis; no sentence describes the picture');
  assert(sys.innerText.includes(S.lang==='en'?'Server routes 3':'서버 경로 3개') && sys.innerText.includes(S.lang==='en'?'Files 7':'파일 7개'),'Cards carry plain counts');
  assert(main().includes('GET /items') && main().includes('app.py:4'),'The line is listed with its source line');
  const lists=$('detailLists');assert(lists && !lists.open,'Developer lists are folded under one section');
@@ -1881,7 +1881,7 @@ class AutoRead(unittest.TestCase):
  // Account problems and refusals of the board's analysis sit at the top of the panel (F18), so no collapsed 「자동 분석」 holds them.
  assert(!$('automaticAnalysis') && !$('startAppAnalysis'),'The map starts only from the board; nothing waits in a collapsed option');
  const refresh=$('checkAnalysisResults');
- assert(refresh.getClientRects().length && refresh.classList.contains('primary') && refresh.textContent===tr('저장된 결과 새로고침'),'After copying the visible next action refreshes saved results');
+ assert(refresh.getClientRects().length && refresh.classList.contains('primary') && refresh.textContent===tr('결과 확인'),'After copying the visible next action refreshes saved results');
  assert($('insp').querySelector('h2').compareDocumentPosition($('cpAgent')) & Node.DOCUMENT_POSITION_FOLLOWING,'The copy-to-chat path sits below the panel top');
  await back();
  assert(S.analysisRequest.state==='saved' && reads()===n+1,'Focus read the saved result: '+S.analysisRequest.state);
@@ -1923,7 +1923,7 @@ class AutoRead(unittest.TestCase):
  document.querySelector('#view [data-v="sys"]').click();assert(S.view==='sys' && !$('checkAnalysisResults'),'The user browsed elsewhere');
  await back();
  assert(S.analysisRequest.state==='saved','The result was still read');
- assert(S.view==='sys' && !$('checkAnalysisResults') && !pane().includes(tr('요청 복사')),'The right panel was not taken over');
+ assert(S.view==='sys' && !$('checkAnalysisResults') && !pane().includes(tr('AI에 보낼 글 복사')),'The right panel was not taken over');
  assert($('analyzeMap').innerText===tr('분석하기'),'The chat result stays in the panel, not on the Analyze button');
 """)
 
@@ -2062,7 +2062,7 @@ class UxWriting(unittest.TestCase):
  assert(!pane().includes(tr('분석 요청을 준비하는 중…')) && !$('insp').querySelector('#mklog')?.textContent,'No caption beside the analysis button');
  const r={btn:'Save',btns:['Save','Keep'],route:{function:'f'}};
  assert(reqLabel(r)===(S.lang==='en'?'Save and 1 more':'Save 외 1'),'The other-buttons count is one phrase: '+reqLabel(r));
- S.sel=null;S.view='feat';render();if(S.lang==='en')assert(/\d+ feature groups · \d+ screens?/.test(main()) && !/\b1 screens\b|Screens: |Requests: /.test(main()+pane()),'English counts read naturally: '+main());
+ S.sel=null;S.view='feat';render();if(S.lang==='en')assert(/\d+ groups · \d+ screens?/.test(main()) && !/\b1 screens\b|Screens: |Requests: /.test(main()+pane()),'English counts read naturally: '+main());
  S.view='map';render();assert($('map').querySelector('p.lead'),'The screen map keeps its lead sentence');
 ''')
 
@@ -2173,9 +2173,9 @@ class UxWriting(unittest.TestCase):
  const update=$('release-dialog').querySelector('.notice.fail .notice-body');
  assert(update && !update.textContent.includes('/private/tmp/recovery-1') && update.textContent && update.textContent!==tr('새 버전을 설치했다.') && !$('updateStatus').textContent,'Recovery failure is explained at the top without claiming success');
  assert([...$('release-dialog').querySelectorAll('details')].some(d=>d.textContent.includes('/private/tmp/recovery-1')),'The recovery location stays available');
- assert(!$('release-dialog').textContent.includes(tr('업데이트를 마쳤다. AI 연결 다시 확인 필요.')),'Reconnect guidance waits for a completed update');
+ assert(!$('release-dialog').textContent.includes(tr('업데이트를 마쳤다. 「연결 진단」을 누르면 AI 연결을 다시 확인한다.')),'Reconnect guidance waits for a completed update');
  U.job={stage:'completed',version:'9.9.9',error:null};renderUpdates();
- assert($('release-dialog').textContent.includes(tr('업데이트를 마쳤다. AI 연결 다시 확인 필요.')) && $('updateConnectionDiagnostic'),'Completed updates ask to check the AI connection');
+ assert($('release-dialog').textContent.includes(tr('업데이트를 마쳤다. 「연결 진단」을 누르면 AI 연결을 다시 확인한다.')) && $('updateConnectionDiagnostic'),'Completed updates ask to check the AI connection');
 ''')
 
     def test_settings_read_failure_keeps_the_original_error(self):
@@ -2200,7 +2200,7 @@ class UxWriting(unittest.TestCase):
  const shown=()=>{const n=$('baselineNotice');return !!n && !n.hidden;};
  assert(!shown(),'Fixed time hides the notice');
  const last=$('settings-dialog').querySelector('input[value=last_refresh]');last.checked=true;last.dispatchEvent(new Event('change'));
- assert(shown() && $('baselineNotice').textContent===tr('시작점 이동') && $('baselineNotice').title===notice,'Moving baseline has a short visible label and full accessible title');
+ assert(shown() && $('baselineNotice').textContent===tr('새로고침할 때마다 시작점이 옮겨진다') && $('baselineNotice').title===notice,'Moving baseline has a short visible label and full accessible title');
  assert($('settings-dialog').textContent.includes(tr('서비스를 열 때 새로고침')),'Automatic refresh names service switches too');
  $('settings-dialog').close();
  const save=async since=>{renderSettings();$('settings-dialog').showModal();const r=$('settings-dialog').querySelector('input[value='+since+']');r.checked=true;r.dispatchEvent(new Event('change'));$('sinceTime').value='2026-09-01T00:00';await $('saveSt').onclick();};
@@ -2229,6 +2229,8 @@ FEATURE=r'''
   const add=(m,path,heading)=>{const s=structuredClone(m.screens[0]);s.path=path;s.heading=heading;s.source_path=path.split('::')[1];m.screens.push(s);};
   add(b.dev,'web::/orders','First orders');
   b.dev.backend_routes.push({...structuredClone(b.dev.backend_routes[0]),file:'api/app/orders.py',function:'list_orders',method:'GET',path:'/orders',line:5,tables:['api::orders'],tests:[]});
+  // One route without a screen and one issue without a screen, so the column of things not linked to a screen has its cards.
+  b.dev.backend_routes_without_screen=[{...structuredClone(b.dev.backend_routes[0]),function:'health',method:'GET',path:'/health',line:9,tests:[]}];
   const groups={groups:[{name:'Items',description:'Item screens',screens:items},{name:'Orders',description:'Order screens',screens:['web::/orders']}],names:{},request_names:{}};
   for(const k of ['dev','main'])b.branch_details[k].groups=groups;b.groups=groups;
   const u='https://example.invalid/',t='2026-10-01T00:00:00Z';
@@ -2239,7 +2241,7 @@ FEATURE=r'''
    merged_prs:[{number:5,title:'Merged item',url:u+'web/5',repository:'web',screens:items,files:[],merged_at:t}],
    branches:[{name:'feature/items',repository:'web',ahead_of_dev:2,stale:false,has_open_pr:false,author:'b',age_days:1,screens:['web::/items/new'],files:[]}],
    worktrees:[{path:'/fictional/wt-items',repository:'web',branch:'feature/items',uncommitted:['a'],screens:items}],
-   issues:[{number:9,title:'Item bug',url:u+'web/issues/9',repository:'web',via:'pr',hits:['PR #7'],screens:['web::/items']}]};
+   issues:[{number:9,title:'Item bug',url:u+'web/issues/9',repository:'web',via:'pr',hits:['PR #7'],screens:['web::/items']},{number:11,title:'Loose bug',url:u+'web/issues/11',repository:'web',via:'text',hits:[],screens:[]}]};
  };
  window.mutateBundle=featureBundle;await loadProject('First');
  const featureCard=name=>[...document.querySelectorAll('[data-feat]')].find(c=>c.innerText.includes(name));
