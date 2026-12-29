@@ -218,7 +218,7 @@ const html=fs.readFileSync('ui/index.html','utf8');
 const js=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
 const elements={}, calls=[];let chosen='last_refresh',rejectSave=false;
 const element=id=>elements[id] ||= {innerHTML:'',value:'',options:[{value:'demo'}],checked:false,disabled:false,
-  querySelector:()=>({value:chosen}),querySelectorAll:()=>[],close(){this.open=false;},children:[],append(child){this.children.push(child);}};
+  querySelector:()=>({value:chosen}),querySelectorAll:()=>[],close(){this.open=false;},children:[],append(child){this.children.push(child);},setAttribute(){},removeAttribute(){}};
 global.document={getElementById:element,querySelectorAll:()=>[],createElement:()=>({dataset:{},innerHTML:'',remove(){}}),addEventListener(type,fn){(this.listeners??={})[type]=fn;}};
 global.window={addEventListener(type,fn){(this.listeners??={})[type]=fn;},__TAURI__:{core:{invoke:async(name,args)=>{
   calls.push([name,args]);

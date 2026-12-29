@@ -156,7 +156,9 @@ WINDOW_CHECKS=r'''
    const shown=e=>e.offsetWidth>0&&e.offsetHeight>0,mid=e=>{const r=e.getBoundingClientRect();return r.top+r.height/2;};
    const head=[...document.querySelector('header').children].filter(e=>shown(e)&&!e.classList.contains('spacer'));
    check(head.every(e=>Math.abs(mid(e)-mid(head[0]))<2),'Toolbar wraps '+lang+W);
-   let rows=0,bottom=-1;for(const r of [...$('repository-bar').querySelectorAll(':scope > *, .chips > *')].filter(shown).map(e=>e.getBoundingClientRect()).sort((a,b)=>a.top-b.top)){if(r.top>=bottom-1){rows++;bottom=r.bottom;}else bottom=Math.max(bottom,r.bottom);}
+   // 저장된 수집 실패는 칩 아래 제 줄의 상자다(index.html fitRepositoryStatus 와 같은 기준). 칩·조작 줄만 센다.
+   check($('repository-bar').querySelector('.repository-notices .notice.fail'),'The saved fetch failure has its notice '+lang+W);
+   let rows=0,bottom=-1;for(const r of [...$('repository-bar').querySelectorAll(':scope > :not(.repository-notices), .chips > *')].filter(shown).map(e=>e.getBoundingClientRect()).sort((a,b)=>a.top-b.top)){if(r.top>=bottom-1){rows++;bottom=r.bottom;}else bottom=Math.max(bottom,r.bottom);}
    check(rows<=2,'Repository status takes more than one line '+lang+W+' '+rows);
    check(document.querySelector('main').getBoundingClientRect().height>=innerHeight*0.6,'The map gets too little room '+lang+W);
   }

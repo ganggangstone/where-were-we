@@ -93,6 +93,9 @@ header .seg button { padding-inline:var(--space-3) }
 .search-results { margin-bottom:var(--space-6) } button.row { width:100%; font:inherit; color:inherit; text-align:left; background:none; border-left:none; border-right:none; border-bottom:none }
 .chips { display:inline-flex; max-width:100%; min-width:var(--space-0); flex-wrap:wrap; gap:var(--space-2) }
 .hint.start { text-align:left; max-width:calc(var(--size-inspector) + var(--size-column)); margin:var(--space-0) auto } .hint.start ol { padding-left:var(--space-6) }
+/* 빈 상태(emptyStateHtml): 굵은 한 줄 + 회색 한 줄 + 단추 */
+.hint.start > .empty-line { margin:var(--space-2) var(--space-0) var(--space-4) }
+.briefing-warnings { display:flex; flex-direction:column; gap:var(--space-2); margin:var(--space-3) var(--space-0) } .briefing-warnings .notice { margin:var(--space-0) }
 #automaticAnalysis { border-top:var(--border-hairline); padding-top:var(--space-4) }
 #automaticAnalysis > summary { font:var(--font-secondary); color:var(--color-text-secondary) }
 #insp > h2 + h3 { margin-top:var(--space-5); margin-bottom:var(--space-2) }
@@ -291,6 +294,9 @@ details.list-panel > summary { margin:var(--space-0); color:var(--color-text); f
 #repository-bar:not(.folded-status) #statusCount, .folded-status .chips > :not(#statusCount) { display:none }
 #repository-bar > * { min-width:var(--space-0); max-width:100% }
 #repository-bar .s { overflow-wrap:anywhere }
+/* 저장소 실패 상자는 칩 아래 제 줄을 차지한다 */
+.repository-notices { flex-basis:100%; display:flex; flex-direction:column; gap:var(--space-2) } .repository-notices .notice { margin:var(--space-0) }
+.pill .spin { width:calc(var(--size-dot) * 1.5); height:calc(var(--size-dot) * 1.5); margin-right:var(--space-1) }
 #project-dialog fieldset { margin:var(--space-4) var(--space-0); padding:var(--space-4); border:var(--border-hairline); border-radius:var(--radius-control) }
 .repository-fields > * { min-width:var(--space-0) }
 .repository-fields { display:flex; flex-wrap:wrap; gap:var(--space-3); margin-bottom:var(--space-3) }

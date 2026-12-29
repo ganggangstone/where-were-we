@@ -48,6 +48,7 @@ window.__TAURI__={core:{invoke:async(command,args)=>{
  if(command==='github_logins' && window.loginsFail)throw Error(window.loginsFail);
  if(command==='read_settings' && new URLSearchParams(location.search).get('settingsFail'))throw Error('fictional settings read failure');
  if(command==='save_project'){if(window.failSave)throw Error('fictional save failure');(window.savedProjects??=[]).push(args.project);return args.configuration;}
+ if(command==='list_projects' && new URLSearchParams(location.search).get('listFail'))throw Error('fictional list failure');
  if(command==='list_projects')return new URLSearchParams(location.search).get('empty')?(window.savedProjects||[]):['First','Second',...(window.extraProjects||[])];
  if(command==='read_project' && window.failRead)throw Error('fictional read failure');
  if(command==='read_project'){const b=window.configuredBundle?.project.name===args.project?structuredClone(window.configuredBundle):fakeBundle(args.project);if(window.noMap){b.dev=null;b.main=null;}if(window.mutateBundle)window.mutateBundle(b);return JSON.stringify(b);}
@@ -705,8 +706,12 @@ class Flows(unittest.TestCase):
  const message=tr('새 지도를 가져오지 못했다');
  assert(!$('status').textContent.includes(message) && !$('notices').textContent.includes(message),'The top banner repeats the repository failure: '+$('status').textContent+$('notices').textContent);
  assert(outside($('repository-bar')).split(message).length===2,'The failure shows once in the repository row: '+outside($('repository-bar')));
- const fold=$('repository-bar').querySelector('.repository-detail');
- assert(fold.textContent.includes('fictional fetch error') && !outside($('repository-bar')).includes(tr('오류 내용')),'The error details sit in the repository status fold');
+ const box=$('repository-bar').querySelector('.repository-notices .notice.fail');
+ assert(box && box.querySelector('details').textContent.includes('fictional fetch error') && !box.querySelector('.notice-body').textContent.includes('fictional fetch error'),'The error details sit inside the repository failure notice');
+ assert(!$('repository-bar').querySelector('.repository-detail').textContent.includes('fictional fetch error'),'The status fold does not repeat the original error');
+ const again=box.querySelector('[data-refresh="web"]');assert(again && again.textContent===tr('다시 가져오기'),'The notice offers fetching that repository again');
+ window.refreshOutput='Fictional refresh';window.mutateBundle=null;again.click();await wait(60);
+ assert(calls.filter(c=>c.command==='refresh').at(-1).args.repository==='web' && S.repository==='','Fetching again refreshes only that repository and keeps the shown scope');
 ''')
 
     def test_a_screen_without_a_heading_shows_its_route_without_the_repository_prefix(self):
@@ -800,7 +805,7 @@ class Flows(unittest.TestCase):
         self.check(r'''
  if($('guide').open)closeGuide('skipped');
  // Both ways are available without starting analysis.
- assert(main().includes(tr('저장소 살펴보기')) && !main().includes(tr('살펴볼 저장소 선택')),'Entry offers the two choices without a duplicate prompt: '+main());
+ assert(main().includes(tr('저장소 연결하기')) && !main().includes(tr('살펴볼 저장소 선택')),'Entry offers the two choices without a duplicate prompt: '+main());
  assert(!window.calls.some(c=>c.command==='analysis_run_start'),'Opening the app does not run AI');
  assert($('startWithAI').textContent===tr('작업하던 AI에게 맡기기') && $('startProject').textContent===tr('저장소 위치를 직접 입력'),'The two ways name what each one does');
  assert($('newProject').title===tr('다른 서비스 추가'),'The header plus adds another service');
@@ -1066,7 +1071,7 @@ class Flows(unittest.TestCase):
  await applyAppCommand({id:'app-refresh-1',action:'refresh',arguments:{}});await wait();
  assert(calls.filter(c=>c.command==='analysis_plan').length===before+1 && S.analysisRequest.handoff==='After refresh','App-control refresh prepares it too; another project copied request does not block it');
  window.failPlan=true;S.analysisRequest=null;await doRefresh();await wait();
- assert($('notices').querySelector('[data-notice="prepare"]')?.textContent.startsWith(tr('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.')) && !$('notices').querySelector('[data-notice="refresh"]') && !S.githubFailure,'A preparation error is not a refresh failure');
+ assert($('notices').querySelector('[data-notice="prepare"]')?.textContent.startsWith(tr('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.')) && !$('notices').querySelector('[data-notice="refresh"]') && !S.refreshFailure,'A preparation error is not a refresh failure');
  window.failPlan=false;S.analysisRequest=null;
  let release;window.holdPlan=new Promise(r=>release=r);
  $('analyzeMap').click();document.querySelector('[data-analysis-task="analysis_plan"]').click();await wait();
@@ -1700,6 +1705,94 @@ class Flows(unittest.TestCase):
  assert(labels.length===2 && labels[0].includes('HEAD') && labels[1].includes('v1.0'),'Version buttons keep their names: '+JSON.stringify(labels));
 ''')
 
+    def test_switching_services_shows_a_placeholder_and_a_failed_switch_restores_the_shown_map(self):
+        self.check(r"""
+ let release;window.holdRead={repository:'',promise:new Promise(r=>release=r)};
+ const opening=loadProject('Second');await wait();
+ assert($('map').querySelector('.skeleton') && $('insp').querySelector('.skeleton'),'The old map is not left under the new name while reading');
+ const chip=$('repository-bar').querySelector('[role=status]');
+ assert(chip && chip.querySelector('.spin') && chip.textContent.includes('Second'),'The repository bar says what is opening: '+$('repository-bar').textContent);
+ assert($('refresh').disabled,'Refresh does not start for the old service while another opens');
+ release();await opening;await wait();
+ assert(S.project==='Second' && !$('map').querySelector('.skeleton') && !$('repository-bar').querySelector('.spin'),'The placeholder goes once the service is read');
+ window.holdRead=null;const fb=fakeBundle;fakeBundle=n=>{if(n==='First')throw Error('Unknown project First');return fb(n);};
+ $('project').value='First';$('project').dispatchEvent(new Event('change'));await wait(60);
+ const notice=$('notices').querySelector('[data-notice="open"] .notice.fail');
+ assert(S.project==='Second' && $('project').value==='Second' && !$('map').querySelector('.skeleton') && $('map').textContent.trim(),'A failed switch draws the shown service again');
+ assert(notice && notice.querySelector('.notice-line').textContent===tr('이 서비스를 찾지 못했다. 서비스 목록에서 다시 고른다.') && notice.querySelector('[data-open="First"]').textContent===tr('다시 시도'),'The failure says why in plain words and offers a retry: '+notice?.textContent);
+ fakeBundle=fb;notice.querySelector('[data-open]').click();await wait(60);
+ assert(S.project==='First' && !$('notices').querySelector('[data-notice="open"]'),'Retrying opens the service and clears the notice');
+""")
+
+    def test_a_refresh_running_elsewhere_is_shown_and_blocks_a_second_refresh(self):
+        self.check(r"""
+ window.mutateBundle=b=>{b.project.repositories[0].in_progress=true;};await reloadCurrent();await wait();
+ const chip=[...$('repository-bar').querySelectorAll('.chips .pill')].find(c=>c.textContent.includes(tr('다른 곳에서 새로고침 중')));
+ assert(chip && chip.querySelector('.spin') && !chip.classList.contains('warn'),'The repository says it is refreshing elsewhere, in a neutral chip');
+ assert($('refresh').disabled && $('refresh').title===tr('다른 곳에서 새로고침 중'),'Refresh is off with the reason');
+ const before=calls.filter(c=>c.command==='refresh').length;await doRefresh();
+ assert(calls.filter(c=>c.command==='refresh').length===before,'No refresh starts while another holds the service');
+ window.mutateBundle=null;const reads=calls.filter(c=>c.command==='read_project').length;window.dispatchEvent(new Event('focus'));await wait(60);
+ assert(calls.filter(c=>c.command==='read_project').length>reads && !$('refresh').disabled,'Coming back to the window reads the state again and refresh returns');
+""")
+
+    def test_refresh_runs_once_shows_progress_on_its_buttons_and_explains_a_lock(self):
+        self.check(r"""
+ let finish;window.holdRefresh=new Promise(r=>finish=r);
+ const first=doRefresh();await wait();doRefresh();$('refresh').click();await wait();
+ assert(calls.filter(c=>c.command==='refresh').length===1,'Pressing again while refreshing does not start a second refresh');
+ assert($('refresh').getAttribute('aria-busy')==='true' && $('refresh').textContent===tr('새로고침 중…') && $('refresh').disabled && !$('status').textContent,'The button says it is refreshing; no extra status line');
+ finish();await first;window.holdRefresh=null;await wait();
+ assert(!$('refresh').disabled && !$('refresh').hasAttribute('aria-busy') && $('refresh').textContent==='↻ '+tr('새로고침'),'The button returns after the refresh');
+ const lock=Promise.reject('This project is already being updated; try again after it finishes');lock.catch(()=>{});window.holdRefresh=lock;
+ await doRefresh();await wait();window.holdRefresh=null;
+ const notice=$('notices').querySelector('[data-notice="refresh"] .notice.fail');
+ assert(notice && notice.querySelector('.notice-line').textContent===tr('다른 새로고침이나 분석이 이 서비스를 쓰고 있다. 끝난 뒤 다시 시도한다.'),'A lock is explained in plain words: '+notice?.textContent);
+ const chips=[...$('repository-bar').querySelectorAll('.chips .pill.warn:not(#statusCount)')].map(c=>c.textContent);
+ assert(chips.length===2 && chips.every(t=>t.endsWith(tr('이전 지도 표시 중')) && !t.includes(tr('새 지도를 가져오지 못했다'))),'The chips say the previous map is shown without repeating the notice: '+chips);
+ const retry=notice.querySelector('[data-refresh]');assert(retry && retry.textContent===tr('다시 시도'),'The notice offers a retry');
+ retry.click();await wait(60);
+ assert(!$('notices').querySelector('[data-notice="refresh"]') && !$('repository-bar').querySelector('.chips .pill.warn'),'A successful retry clears the notice and the chips');
+""")
+
+    def test_normal_chips_are_neutral_without_the_commit_and_a_missing_map_disables_analysis(self):
+        self.check(r"""
+ const chips=[...$('repository-bar').querySelectorAll('.chips .pill:not(#statusCount)')];
+ assert(chips.length===2 && chips.every(c=>!c.classList.contains('ok') && !c.classList.contains('warn') && !/aaaaaaaa|cccccccc/.test(c.textContent)),'Normal chips are neutral and show no commit: '+chips.map(c=>c.className+' '+c.textContent));
+ assert(!$('analyzeMap').disabled,'Analysis is available with a map');
+ window.noMap=true;window.mutateBundle=b=>{for(const r of b.project.repositories){r.collected=false;r.commits={};}};await reloadCurrent();await wait();
+ assert($('analyzeMap').disabled && $('analyzeMap').title===tr('지도를 만든 뒤 분석할 수 있다.'),'Without a map analysis is off with the reason');
+ assert(!$('openConnections') && $('map').querySelectorAll('button').length===1 && $('firstRefresh').dataset.refresh==='','The empty map offers only building the map');
+ const names=[...$('repository-bar').querySelectorAll('.chips .pill:not(#statusCount)')].map(c=>c.textContent);
+ assert(names.join('|')==='Web screens|API server','When the body says there is no map the chips only name the repositories: '+names);
+ let finish;window.holdRefresh=new Promise(r=>finish=r);$('firstRefresh').click();await wait();
+ assert($('firstRefresh').getAttribute('aria-busy')==='true' && $('refresh').getAttribute('aria-busy')==='true','Building the map shows progress on both buttons');
+ finish();await wait(60);window.holdRefresh=null;
+""")
+
+    def test_changes_warnings_group_by_cause_and_only_failures_are_orange(self):
+        self.check(r"""
+ window.mutateBundle=b=>{b.briefings={dev:{[S.lang]:{state:'not_analyzed',warnings:[{repository:'web',code:'comparison_changed'},{repository:'api',code:'comparison_changed'},{repository:'api',code:'collection_failed'}]}}};};
+ await reloadCurrent();S.view='changes';render();
+ const notices=[...$('map').querySelectorAll('.briefing-warnings .notice')];
+ assert(notices.length===2,'One line per cause: '+notices.map(n=>n.textContent).join(' | '));
+ const moved=notices.find(n=>n.classList.contains('info'));
+ assert(moved && moved.textContent.includes('Web screens, API server') && moved.querySelector('[data-refresh]'),'The same cause lists both repositories once with a refresh');
+ assert(notices.filter(n=>n.classList.contains('fail')).length===1,'Only the collection failure is a failure notice');
+""")
+
+    def test_startup_without_a_service_list_offers_reload_and_keeps_app_control(self):
+        self.check(r"""
+ assert(window.appControlReady,'App control still starts');
+ assert($('map').querySelector('h2').textContent===tr('서비스 목록을 읽지 못했다.') && $('reloadProject') && $('map').querySelector('details').textContent.includes('fictional list failure'),'The list failure is explained with reload and details');
+ assert([...document.querySelectorAll('#view button')].every(b=>b.disabled && b.title===tr('서비스를 연 뒤 쓸 수 있다.')) && $('refresh').disabled,'Views and refresh are off with the reason');
+ assert($('subview').hidden,'The second row of view tabs is not shown before a service opens');
+""",query='&empty=1&listFail=1')
+        self.check(r"""
+ assert($('project').hidden && $('view').hidden && $('refresh').hidden && !$('project').options.length,'With no service the selector, views and refresh are hidden and there is no empty option');
+ assert($('map').querySelector('h2').textContent===tr('저장소 연결하기') && $('map').querySelector('.empty-line').textContent===tr('저장소를 연결하면 화면·서버·데이터가 어떻게 이어지는지 지도로 보여 준다.'),'The empty state says what the app does');
+""",query='&empty=1')
+
 # Repeated analysis requests: returning to the app reads the copied request's saved results by itself. Reads are faked; no AI runs.
 AUTO=r"""
  const reads=()=>window.calls.filter(c=>c.command==='read_project').length,plans=()=>window.calls.filter(c=>c.command==='analysis_plan').length;
@@ -1985,7 +2078,7 @@ class UxWriting(unittest.TestCase):
  const raw=notice.querySelector('details');
  assert(raw && raw.textContent.includes('fictional collection error') && raw.querySelector('[data-copy-error]'),'The original error stays in copyable details');
  assert(!/SSH/.test(githubErrorText('GITHUB_ACCESS|github.com|me|download|web')) && !/SSH/.test(githubErrorText('GITHUB_ACCESS|github.com|me|fetch|web')),'Download failures do not blame SSH keys');
- assert(githubErrorText('GITHUB_ACCESS|github.com|me|unknown_code|web').indexOf(tr('GitHub 로그인과 인터넷 연결 확인 필요.'))<0,'Unknown failures do not blame login');
+ assert(githubErrorText('GITHUB_ACCESS|github.com|me|unknown_code|web').indexOf(tr('GitHub 로그인과 인터넷 연결을 확인한다.'))<0,'Unknown failures do not blame login');
  editProject(false);window.failSave=true;$('saveProject').click();await wait(60);
  const box=$('project-dialog');
  assert(box.querySelector('#projectError').innerText.startsWith(tr('연결을 저장하지 못했다. 저장소 주소와 인터넷 연결 확인 필요.')) && [...box.querySelectorAll('details')].some(d=>d.textContent.includes('fictional save failure')),'Save failure keeps its original text in details');
@@ -2023,6 +2116,11 @@ class UxWriting(unittest.TestCase):
         self.check(r'''
  const notice=$('notices').querySelector('[data-notice="settings"] .notice.fail');
  assert(notice && notice.querySelector('.notice-title').textContent===tr('설정을 읽지 못했다.') && notice.querySelector('details').textContent.includes('fictional settings read failure') && !notice.querySelector('.notice-body').textContent.includes('fictional settings read failure'),'Settings read failure is explained with its original text in details');
+ await reloadCurrent();await loadProject('Second');await wait();
+ assert($('notices').querySelector('[data-notice="settings"] .notice.fail'),'Reading and switching services keep the settings notice');
+ $('openSettingsFromNotice').click();assert($('settings-dialog').open,'The notice opens Settings');
+ $('saveSt').click();await wait(60);
+ assert(!$('notices').querySelector('[data-notice="settings"]'),'Saving the settings clears the notice');
 ''',query='&settingsFail=1')
 
     def test_baseline_notice_only_for_since_previous_refresh_and_names_the_next_refresh(self):
