@@ -114,7 +114,7 @@ assert(!html.includes('Full code analysis') && html.includes('Detailed explanati
 assert(html.includes('Server routes<b>1/2</b></span>') && html.includes('<small class="unit-detail">Detailed 1</small>') && html.includes('Folders<b>1/3</b></span>'),'A lane counts named units out of units sent to AI and adds detailed ones apart');
 assert(!html.includes('checkFullAccount'),'No account button beside the start when the account works');
 assert(html.includes('Sends a map summary to Claude · 3 Claude requests') && html.includes('AI interpretations of a map summary only'),'Call count, what is sent and what the AI reads before the click');
-assert(html.includes('Excluded files 3') && html.includes('Too many files; read only part') && /Files sent to AI \d+\/20/.test(html) && html.includes('Credential files'),'Scope gaps, index limit and exclusion reasons');
+assert(html.includes('Excluded files 3') && html.includes('Too many files; only some were read') && /Files sent to AI \d+\/20/.test(html) && html.includes('Credential files'),'Scope gaps, index limit and exclusion reasons');
 assert(html.includes('Analyzing') && html.includes('No explanation') && html.includes('t match code') && html.includes('Detailed explanation') && html.includes('Named and described'),'Named units are not shown as queued');
 assert(count('analysis_run_start')===0,'Showing the board costs no model call');
 await $('startFullAnalysis').onclick();await flush();
@@ -271,7 +271,7 @@ S.analysisChoice={task:'briefing_request'};status=runRecord('failed',{intent:{ta
  error:{code:'analysis_blocked',message:'Some analysis is blocked: This project is already being updated; try again after it finishes'}});
 await open();await AnalysisRun.check();await flush();
 const html=$('insp').innerHTML;
-assert(html.includes('Could not start the analysis.') && html.includes('Another refresh or analysis is using this service. Press Analyze again when it finishes.'),'The blocked reason is in the panel in plain words: '+html);
+assert(html.includes('Could not start the analysis.') && html.includes('Another refresh or analysis is using this service. Press “Analyze” again when it finishes.'),'The blocked reason is in the panel in plain words: '+html);
 assert(html.indexOf('This project is already being updated')>html.indexOf('<details'),'The English backend reason stays in Error details only');
 """)
 
@@ -282,17 +282,17 @@ serve();status=null;await open();await AnalysisRun.check();await flush();
 native=(command,args)=>{if(command==='analysis_run_start')return Promise.reject('{"error":{"code":"analysis_blocked","message":"Some analysis is blocked: project.locked"}}\n');if(command==='analysis_run_status'&&args.view==='units')return unitBoard();};
 await $('startFullAnalysis').onclick();await flush();
 const html=$('insp').innerHTML,notice=html.indexOf('Could not start the analysis.');
-assert(notice>0 && html.includes('Another refresh or analysis is using this service. Press Analyze again when it finishes.'),'The refusal is said in plain words: '+html);
+assert(notice>0 && html.includes('Another refresh or analysis is using this service. Press “Analyze” again when it finishes.'),'The refusal is said in plain words: '+html);
 assert(!html.includes('{&quot;error') && !html.includes('{"error'),'No raw JSON in the panel');
 assert(notice>html.indexOf('id="startFullAnalysis"') && notice<html.indexOf('data-read-scope'),'The notice sits right under Analyze, not inside a collapsed section');
 native=(command,args)=>{if(command==='analysis_run_start')return Promise.reject('{"error":{"code":"analysis_blocked","message":"Some analysis is blocked: Review the saved AI structure proposal before analyzing this program."}}');if(command==='analysis_run_status'&&args.view==='units')return unitBoard();};
 await $('startFullAnalysis').onclick();await flush();
-assert($('viewBlockedProposal') && $('insp').innerHTML.includes('Review the AI proposal first in View AI proposal.'),'A proposal to review offers its button');
+assert($('viewBlockedProposal') && $('insp').innerHTML.includes('Press “View AI proposal” to review the proposed service structure first.'),'A proposal to review offers its button');
 S.lang='ko';AnalysisRun.syncScope();await open();await AnalysisRun.check();await flush();
 native=(command,args)=>{if(command==='analysis_run_start')return Promise.reject('{"error":{"code":"analysis_blocked","message":"Some analysis is blocked: something new"}}');if(command==='analysis_run_status'&&args.view==='units')return unitBoard();};
 await $('startFullAnalysis').onclick();await flush();
 const ko=$('insp').innerHTML;
-assert(ko.includes('분석을 시작하지 못했다.') && ko.includes('「오류 내용」에서 이유를 볼 수 있다.') && ko.indexOf('something new')>ko.indexOf('<details'),'An unknown reason points to Error details in Korean and keeps the English there only');
+assert(ko.includes('분석을 시작하지 못했다.') && ko.includes('「오류 내용」을 열면 이유를 볼 수 있다.') && ko.indexOf('something new')>ko.indexOf('<details'),'An unknown reason points to Error details in Korean and keeps the English there only');
 """)
 
     def test_the_header_count_is_the_panel_request_count(self):
@@ -743,7 +743,7 @@ assert(!calls.some(c=>c.command==='refresh'),'Switching scopes never collects');
     def test_interruption_distinguishes_possible_redelivery_before_explicit_retry(self):
         self.check_js(r'''
 status=runRecord('failed',{error:{code:'interrupted'},input_stats:{calls:1}});
-await flush();await AnalysisRun.check();await open();assert($('retryDeliveryWarning') && $('retryAppAnalysis') && $('insp').innerHTML.includes('aria-describedby="retryDeliveryWarning"') && $('insp').innerHTML.includes('Retry with current code may send it again.'),'Provider delivery uncertainty accompanies retry');
+await flush();await AnalysisRun.check();await open();assert($('retryDeliveryWarning') && $('retryAppAnalysis') && $('insp').innerHTML.includes('aria-describedby="retryDeliveryWarning"') && $('insp').innerHTML.includes('“Retry with current code” may send it again.'),'Provider delivery uncertainty accompanies retry');
 S.lang='ko';status.lang=S.lang;AnalysisRun.syncScope();await flush();assert($('insp').innerHTML.includes('같은 코드가 Claude에 한 번 더 갈 수 있다.'),'Korean warning');
 status.state='cancelled';status.error=null;await AnalysisRun.check();assert(!$('retryDeliveryWarning'),'Manual cancellation has no lost-worker warning');
 status.state='failed';status.error={code:'interrupted'};status.input_stats.calls=0;await AnalysisRun.check();assert(!$('retryDeliveryWarning'),'Startup before a model attempt has no duplicate-delivery warning');

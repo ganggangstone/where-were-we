@@ -80,8 +80,9 @@ function guideAnalysisBody(m){
   // 저장소가 하나면 위 문장이 그 저장소의 상태라 목록 줄을 따로 그리지 않는다.
   const codes=m && a.codes.length>1?`<ul>${a.codes.map(c=>`<li data-guide-code><b>${esc(c.name)}</b> · ${tr(GUIDE_CODE_ANALYSIS[c.state])}</li>`).join('')}</ul>`:'';
   const plan=a.state==='remaining'?planSummary({remaining:a.plan.tasks,tasks:[],blocked:a.plan.blocked}):'';
-  // 실패는 이 단계 맨 위 상자로. 지도를 만들지 못한 이유는 머리글 아래 상자와 같은 글을 쓴다(원문은 그 상자의 「오류 내용」).
-  const failed=!m && S.project && $('notices').querySelector('.notice.fail .notice-body');
+  // 실패는 이 단계 맨 위 상자로. 지도를 만들지 못한 이유는 새로고침 실패 상자(머리글 아래 refresh 자리, 없으면 저장소 줄의 상자)와 같은 글을 쓴다(원문은 그 상자의 「오류 내용」).
+  // 설정·열기 같은 다른 상자는 지도가 없는 이유가 아니라 쓰지 않는다.
+  const failed=!m && S.project && ($('notices').querySelector('[data-notice="refresh"] .notice.fail .notice-body') || $('repository-bar').querySelector('.repository-notices .notice.fail .notice-body'));
   const error=G.readError?noticeHtml({title:tr('저장한 결과를 읽지 못했다.'),line:tr('「결과 확인」을 다시 누르면 다시 읽는다.')}):failed?noticeHtml({title:failed.textContent}):'';
   const buttons=!S.project?`<button class="btn primary" id="guideToProject">${tr('AI에 연결 맡기기')}</button>`
     :!m?`<button class="btn primary" id="guideRefresh" ${S.refreshing?busyAttr(true):$('refresh').disabled?'disabled':''}>${tr('↻ 지도 만들기')}</button>`

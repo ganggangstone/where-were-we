@@ -349,10 +349,10 @@ class Guide(unittest.TestCase):
  await wait(30);assert(reads()===n+1,'One read in flight; the rest are dropped');
  release();window.holdRead=null;await wait(60);
  window.failRead=true;window.dispatchEvent(new Event('focus'));await wait(60);
- assert($('guide').querySelector('[role=alert]') && !$('guideFinish') && !analysisRail(),'A failed read is shown, not treated as done');
- assert($('guide').querySelector('[role=alert]').textContent.includes(tr('저장한 결과를 읽지 못했다.')),'Says the read failed');
+ assert($('guide').querySelector('.notice.fail') && !$('guideFinish') && !analysisRail(),'A failed read is shown, not treated as done');
+ assert($('guide').querySelector('.notice.fail').textContent.includes(tr('저장한 결과를 읽지 못했다.')),'Says the read failed');
  window.failRead=false;analyzeAll();$('guideReadNow').click();for(let i=0;i<50 && !$('guideFinish');i++)await wait();
- assert($('guideFinish') && !$('guide').querySelector('[role=alert]'),'Reading again recovers');
+ assert($('guideFinish') && !$('guide').querySelector('.notice.fail'),'Reading again recovers');
 """)
 
     def test_a_reopened_guide_can_read_again_once_the_previous_run_settles(self):
@@ -377,9 +377,9 @@ class Guide(unittest.TestCase):
  await finishReading();assert(!$('guideFinish'),'A blocked analysis is not complete');
  window.planResult=null;await finishReading();assert($('guideFinish') && analysisRail(),'No remaining and no blocked plan completes it');
  window.failRead=true;await finishReading();
- assert(!$('guideFinish') && !analysisRail() && $('guide').querySelector('[role=alert]'),'A failed current read withdraws completion');
+ assert(!$('guideFinish') && !analysisRail() && $('guide').querySelector('.notice.fail'),'A failed current read withdraws completion');
  window.failRead=false;window.failPlan=true;await finishReading();
- assert(!$('guideFinish') && $('guide').querySelector('[role=alert]'),'A failed plan read is not completion');
+ assert(!$('guideFinish') && $('guide').querySelector('.notice.fail'),'A failed plan read is not completion');
  closeGuide();
 """)
 
@@ -396,7 +396,7 @@ class Guide(unittest.TestCase):
  assert(!S.projectInfo.repositories[0].results,'A late read from a closed guide is not applied');
  openGuide();G.step=3;renderGuide();awaitRequest();window.holdRead={repository:'',promise:new Promise(r=>release=r)};
  window.dispatchEvent(new Event('focus'));await wait(30);setLanguage(S.lang==='ko'?'en':'ko');release();window.holdRead=null;await wait(60);
- assert(!S.projectInfo.repositories[0].results && !$('guide').querySelector('[role=alert]'),'A late read in another language is neither applied nor reported as a failure');
+ assert(!S.projectInfo.repositories[0].results && !$('guide').querySelector('.notice.fail'),'A late read in another language is neither applied nor reported as a failure');
 """)
 
     def test_copying_follows_the_request_to_the_first_analysis_without_clicking_through(self):
@@ -493,7 +493,7 @@ class Guide(unittest.TestCase):
  closeGuide();openGuide();G.step=3;renderGuide();
  assert(!$('guideFinish') && $('guideReadNow'),'A reopened guide must read the plan again before it can finish');
  window.failRead=true;awaitRequest();await finishReading();window.failRead=false;closeGuide();openGuide();G.step=3;renderGuide();
- assert(!$('guide').querySelector('[role=alert]'),'A new session does not inherit an old read failure');
+ assert(!$('guide').querySelector('.notice.fail'),'A new session does not inherit an old read failure');
 """)
 
     def test_a_poll_runs_only_the_guarded_read(self):
@@ -1209,7 +1209,7 @@ class Flows(unittest.TestCase):
  S.branchDetails.dev['system.ai']=proposal;S.view='sys';render();
  assert(main().includes('First Worker') && !main().includes('Proposed worker'),'Written structure stays the default');
  document.querySelector('[data-proposal="1"]').click();
- assert(main().includes('Proposed worker') && main().includes(tr('AI 제안 · 현재 그림과 별도')),'The AI proposal is viewable and labelled');
+ assert(main().includes('Proposed worker') && main().includes(tr('AI 제안 · 기존 서비스 구성은 그대로')),'The AI proposal is viewable and labelled');
  document.querySelector('[data-proposal="0"]').click();assert(main().includes('First Worker'),'Back to the written structure');
  S.changes={last_refresh:'2026-10-01T00:00:00Z',entries:Array.from({length:14},(_,i)=>({at:'2026-09-'+String(10+i).padStart(2,'0')+'T00:00:00Z',since:'2026-09-01T00:00:00Z',repository:'api',branches:{},prs:[]}))};
  S.view='changes';render();
@@ -1806,6 +1806,51 @@ class Flows(unittest.TestCase):
  assert(calls.filter(c=>c.command==='read_project').length>reads && !$('refresh').disabled,'Coming back to the window reads the state again and refresh returns');
 """)
 
+    def test_coming_back_while_another_refresh_runs_keeps_the_open_panel_selection_and_scroll(self):
+        self.check(r"""
+  window.mutateBundle=b=>{b.project.repositories[0].in_progress=true;};await reloadCurrent();await wait();
+  S.view='sys';S.node='api::worker';S.chi=1;openAnalysisPanel();await wait();
+  const panel=$('insp').innerHTML;assert(S.agentPrompt!==null && panel,'The analysis panel is open');
+  $('insp').style.height='80px';$('insp').scrollTop=40;const top=$('insp').scrollTop;assert(top>0,'The panel scrolls in this check');
+  const reads=calls.filter(c=>c.command==='read_project').length;window.dispatchEvent(new Event('focus'));await wait(60);
+  assert(calls.filter(c=>c.command==='read_project').length>reads,'Coming back still reads the state of the other refresh');
+  assert(S.agentPrompt!==null && S.agentPurpose==='analysis' && $('insp').innerHTML===panel,'The open panel stays open');
+  assert(S.node==='api::worker' && S.chi===1,'The selected box and the changes position stay: '+S.node+' '+S.chi);
+  assert($('insp').scrollTop===top,'The panel keeps its scroll: '+$('insp').scrollTop);
+  window.mutateBundle=null;$('insp').style.height='';
+""")
+
+    def test_a_refresh_that_fetches_the_repositories_missed_on_save_clears_the_save_notice(self):
+        self.check(r"""
+  if($('guide').open)closeGuide('skipped');
+  editProject(false);$('addRepository').click();[...document.querySelectorAll('[data-field="path"]')].at(-1).value='https://github.com/example/extra';
+  window.failRefresh=true;$('saveProject').click();for(let i=0;i<80 && $('project-dialog').open;i++)await wait();await wait();window.failRefresh=false;
+  const save=()=>$('notices').querySelector('[data-notice="save"] .notice.fail');
+  assert(save() && save().textContent.includes(tr('연결을 저장했다. 새로고침하면 빠진 저장소를 다시 가져온다.')),'Saving with a repository that could not be fetched says so: '+$('notices').textContent);
+  // Fetching another, already collected repository leaves the notice: the new one is still missing.
+  await doRefresh('web');await wait();
+  assert(save(),'A refresh of another repository keeps the notice');
+  await doRefresh();await wait();
+  assert(!save() && !$('notices').querySelector('[data-notice="save"]'),'A successful refresh of everything clears the notice');
+""")
+
+    def test_a_redrawn_failure_is_announced_once_and_a_busy_disabled_task_stays_off(self):
+        self.check(r"""
+  setNotice('refresh',refreshFailureNotice('fictional one'));
+  const box=()=>$('notices').querySelector('[data-notice="refresh"] .notice');
+  assert(box().getAttribute('role')==='alert','A new failure is announced');
+  setNotice('refresh',refreshFailureNotice('fictional one'));
+  assert(box() && !box().hasAttribute('role'),'Drawing the same failure again does not announce it again');
+  setNotice('refresh',noticeHtml({title:tr('새 지도를 가져오지 못했다.'),line:'other'}));
+  assert(box().getAttribute('role')==='alert','A changed failure is announced');setNotice('refresh',null);
+  // The change explanation task is off until an explanation can be made; a job that ends must not turn it on.
+  S.briefings={};pendingActions.add('briefing_request');openAnalysisPanel();await wait();
+  const task=()=>document.querySelector('[data-analysis-task="briefing_request"]');
+  assert(task() && task().disabled && !task().dataset.busyOff,'A busy task that has a reason to be off is not marked to turn back on');
+  pendingActions.delete('briefing_request');renderPendingActions();
+  assert(task().disabled,'It stays off when the job ends');
+""")
+
     def test_refresh_runs_once_shows_progress_on_its_buttons_and_explains_a_lock(self):
         self.check(r"""
  let finish;window.holdRefresh=new Promise(r=>finish=r);
@@ -2068,7 +2113,7 @@ class UxWriting(unittest.TestCase):
  S.changes={last_refresh:'2026-10-01T00:00:00Z',entries:[{at:'2026-10-01T00:00:00Z',since:'2026-09-24T00:00:00Z',repository:'web',branches:{},prs:[]}]};
  S.view='changes';render();
  const note=$('map').querySelector('[data-other-language]');
- assert(note && note.textContent===(S.lang==='en'?'Only a Korean explanation exists. Use Explain changes to write one in English.':'영어 설명만 있다. 「변경 설명 만들기」로 한국어 설명을 만든다.'),'The other-language explanation is named plainly: '+main());
+ assert(note && note.textContent===(S.lang==='en'?'Only a Korean explanation exists. Use “Explain changes” to write one in English.':'영어 설명만 있다. 「변경 설명 만들기」로 한국어 설명을 만든다.'),'The other-language explanation is named plainly: '+main());
  assert(!$('requestBriefing').disabled && !main().includes(tr('설명 없음')) && !main().includes('No AI explanation yet') && !main().includes('아직 없다'),'The screen does not look as if nothing exists and offers the action');
  assert(!window.calls.some(c=>c.command==='briefing_request'),'No AI call');
 ''')

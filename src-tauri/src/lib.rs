@@ -108,14 +108,15 @@ fn lang_flag(lang: &Option<String>) -> &'static str { if lang.as_deref() == Some
 #[tauri::command]
 async fn read_project(app: tauri::AppHandle, project: String, repository: Option<String>) -> Result<String, String> {
     blocking(move || {
-        run_py(&app, "project.py", &["read", &project, "--repository", repo_arg(&repository)])
+        // "--" ends the options, so a service name that starts with "-" is read as the name.
+        run_py(&app, "project.py", &["read", "--repository", repo_arg(&repository), "--", &project])
     }).await
 }
 
 /// Saved connection settings only, for editing repositories when the composed read fails.
 #[tauri::command]
 async fn read_configuration(app: tauri::AppHandle, project: String) -> Result<String, String> {
-    blocking(move || run_py(&app, "project.py", &["configuration", &project])).await
+    blocking(move || run_py(&app, "project.py", &["configuration", "--", &project])).await
 }
 
 #[tauri::command]

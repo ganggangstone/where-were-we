@@ -911,6 +911,20 @@ class Collection(TemporaryProject):
         unknown=self.run_cli(env,'configuration','nothing-here')
         self.assertNotEqual(unknown.returncode,0);self.assertIn('Unknown project',unknown.stderr)
 
+    def test_a_service_name_starting_with_a_dash_is_read_as_the_name(self):
+        # The app passes the name after "--" (src-tauri read_project and read_configuration), so argparse never reads "-demo" as an option.
+        env=dict(os.environ,WHERE_WERE_WE_ROOT=str(self.root/'maps'))
+        conf={'repositories':[{'id':'web','name':'Web','path':str(self.root/'missing-folder'),'refs':{'dev':'HEAD','main':None}}]}
+        self.assertEqual(self.run_cli(env,'configure','--','-demo',json.dumps(conf)).returncode,0)
+        self.assertNotEqual(self.run_cli(env,'configuration','-demo').returncode,0,'Without "--" the name is taken for an option')
+        saved=self.run_cli(env,'configuration','--','-demo')
+        self.assertEqual(saved.returncode,0,saved.stderr);self.assertEqual([r['id'] for r in json.loads(saved.stdout)['repositories']],['web'])
+        bundle=self.run_cli(env,'read','--repository','','--','-demo')
+        self.assertEqual(bundle.returncode,0,bundle.stderr);self.assertEqual(json.loads(bundle.stdout)['project']['name'],'-demo')
+        lib=(Path(project.__file__).parent/'src-tauri/src/lib.rs').read_text()
+        self.assertIn('&["read", "--repository", repo_arg(&repository), "--", &project]',lib)
+        self.assertIn('&["configuration", "--", &project]',lib)
+
     def run_cli(self,env,*args):
         import subprocess
         return subprocess.run([sys.executable,'-I','-B',str(Path(project.__file__)),*args],env=env,capture_output=True,text=True)

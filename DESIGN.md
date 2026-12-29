@@ -672,6 +672,7 @@ The structural breakpoints that matter for agents: 1440px (content lock), 1068px
   - 대화상자 단추 줄은 `dialogActions` 하나로 만든다: 본문 끝, 오른쪽 정렬, 「닫기」(보조) → 주 동작 순. 닫기는 어디서나 보조 단추다.
   - 바쁜 단추(`aria-busy`)는 꺼진 단추와 달리 흐려지지 않고 제 색에 회전 표시를 붙인다. 꺼진 입력은 컨트롤 회색 바탕에 보통 글자, 꺼진 선택지(`.seg.light`)는 채우지 않은 점선 테두리다.
   - 떠 있는 메뉴 판은 그림자 대신 묶음 바탕과 진한 선(`--border-hover`)으로 아래 내용과 구분한다.
+  - 켜고 끄는 단추(`aria-pressed`, 파일·폴더 구조와 서버 경로 고르기)의 켠 상태는 `.btn[aria-pressed="true"]` 한 규칙이다: 고른 상태 표시와 같은 `--outline-selected` 테두리와 옅은 강조색(`--color-accent-tint`) 바탕.
   - 설정의 선택 칸은 고른 칸에 `.on`(고른 상태 표시와 같은 테두리·옅은 강조색)을 JS 로 붙인다. 부모 `:has()` 로 읽지 않는다. 시작 시각 칸은 「고른 시각부터」일 때만 보인다.
   - 분석판 줄은 이름표 · 칸 · 「자세히 N」 세 열을 모든 줄이 같이 쓴다(이름표 열은 가장 긴 이름표 폭).
   - 칩은 한 벌(`.chip`)이다: 크기 하나(`--font-secondary`, 알약 모서리), 기본은 컨트롤 회색 바탕에 보조 글자, 톤 `ok`·`warn`·`ai`·`strong`·`relation`, 누를 수 있는 칩은 `.chip.click`(파란 글자, 다른 곳으로 가면 끝에 ›), 베타 표시는 `.chip.beta`(AI 점선 테두리), 코드 이름은 `.chip.mono`. 분석판 거르기 단추도 같은 칩이다. 예전 `.pill`·`.beta`·`.route-chip` 은 없다.

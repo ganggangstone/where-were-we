@@ -121,6 +121,8 @@ header .seg button { padding-inline:var(--space-3) }
 .btn:disabled { opacity:var(--opacity-disabled) }
 .btn.primary { background:var(--color-fill-primary); color:var(--color-text-on-fill); border-radius:var(--radius-pill); padding:var(--space-2) var(--space-5) }
 .btn.plain { background:none; color:var(--color-accent); padding:var(--space-1) var(--space-2); min-height:auto }
+/* 켜고 끄는 단추(aria-pressed)의 켠 상태: 고른 카드(.card.sel)와 같은 테두리와 옅은 강조색 바탕. */
+.btn[aria-pressed="true"] { background:var(--color-accent-tint); outline:var(--outline-selected) }
 header > .btn, #menu > summary.btn { background:var(--color-bg-toolbar-control); color:var(--color-text-on-toolbar); border:var(--border-toolbar) }
 #menu > summary.btn { display:flex; align-items:center }
 .menu-panel .btn { text-align:left; background:none; border-radius:var(--radius-control); color:var(--color-text); padding:var(--space-3) var(--space-4) }
