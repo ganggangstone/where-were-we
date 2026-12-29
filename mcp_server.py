@@ -12,9 +12,9 @@ import mapcore
 import project as project_store
 from mcp.server import MCPServer
 
-INSTRUCTIONS = """이 서버는 대상 서비스의 구조 지도(화면, 서버 기능, 저장소, 서버 밖 프로그램, 열린 작업)를 알려 준다. 지도는 git 에서 계산하고, AI 가 적은 부분은 근거 줄을 대조한 것만 담는다.
+INSTRUCTIONS = """이 서버는 대상 서비스의 구조 지도(화면, 서버 경로, 데이터 테이블, 서버 밖 프로그램, 열린 작업)를 알려 준다. 지도는 git 에서 계산하고, AI 가 적은 부분은 근거 줄을 대조한 것만 담는다.
 - 하루 작업이나 계획을 시작할 때 changes 로 지난 새로고침 뒤에 구조가 어떻게 달라졌는지 본다. 오래됐으면 refresh 를 먼저 부른다.
-- 무엇을 고치기 전에 impact 에 파일 경로·화면 주소·저장소 이름·서버 주소를 넣어, 닿는 화면·서버 기능·저장소·서버 밖 프로그램·지금 같은 곳에서 작업 중인 PR·브랜치·이슈를 확인하고 계획에 반영한다.
+- 무엇을 고치기 전에 impact 에 파일 경로·화면 주소·데이터 테이블 이름·서버 경로를 넣어, 닿는 화면·서버 경로·데이터 테이블·서버 밖 프로그램·지금 같은 곳에서 작업 중인 PR·브랜치·이슈를 확인하고 계획에 반영한다.
 - 서비스 전체가 낯설면 overview 를 먼저 본다.
 - 앱에서 보여 달라는 요청은 app_targets로 대상을 찾고 app_control로 표시한다. 현재 선택은 app_state로 읽는다. 명령 상태가 completed인 경우만 적용 완료로 말하고 queued/running/interrupted는 그대로 알린다. 분석 준비는 실행 완료가 아니다.
 답에 "후보", "추정", "확인 못 한 것"이 붙은 것은 사실로 옮기지 않고 그대로 전한다.""" + "\n" + mapcore.reply_language("ko")
@@ -25,7 +25,7 @@ SERVER_IDENTITY=connection.snapshot()  # Capture before any later app replacemen
 app = MCPServer("where-were-we", instructions=INSTRUCTIONS)
 
 
-@app.tool(description="실행 중인 앱의 실제 프로젝트·브랜치·보기·선택·대화상자를 읽습니다. 저장 지도 조회와 다릅니다. Read the live app selection.")
+@app.tool(description="실행 중인 앱의 실제 서비스·브랜치·보기·선택·대화상자를 읽습니다. 저장 지도 조회와 다릅니다. Read the live app selection.")
 def app_state() -> str:
     import app_control
     return json.dumps(app_control.command('state'),ensure_ascii=False)
@@ -38,7 +38,7 @@ def app_targets(query: str = "", project: str = "", repository: str = "", branch
     if branch:args['branch']=branch
     return json.dumps(app_control.command('targets',args),ensure_ascii=False)
 
-@app.tool(description="앱 전체 제어. action=catalog로 명령/입력을 확인하세요. select는 app_targets의 target/revision·프로젝트·레포·브랜치를 사용합니다. queued/running은 완료가 아닙니다. 같은 command_id는 재실행하지 않으며 app_command_result로 결과를 확인합니다. open은 앱 실행·앞으로 가져오기. 분석 요청 준비는 분석 실행이 아닙니다. Control the running app, with applied-state acknowledgement.")
+@app.tool(description="앱 전체 제어. action=catalog로 명령/입력을 확인하세요. select는 app_targets의 target/revision·서비스·저장소·브랜치를 사용합니다. queued/running은 완료가 아닙니다. 같은 command_id는 재실행하지 않으며 app_command_result로 결과를 확인합니다. open은 앱 실행·앞으로 가져오기. 분석 요청 준비는 분석 실행이 아닙니다. Control the running app, with applied-state acknowledgement.")
 def app_control(action: str, arguments_json: str = "{}", command_id: str = "") -> str:
     import app_control as control
     if action=='catalog':return json.dumps(control.ACTIONS,ensure_ascii=False)
@@ -110,7 +110,7 @@ def ago(iso):
     return f"{int(h * 60)}분 전" if h < 1 else f"{int(h)}시간 전" if h < 48 else f"{int(h / 24)}일 전"
 
 
-@app.tool(description="지도가 있는 프로젝트 목록과 각 지도의 기준 커밋·마지막 새로고침 시각.")
+@app.tool(description="지도가 있는 서비스 목록과 각 지도의 기준 커밋·마지막 새로고침 시각.")
 def projects() -> str:
     out = []
     for p in mapcore.projects():
@@ -159,7 +159,7 @@ def changes(project: str = "", back: int = 0, repository: str = "") -> str:
             L += [f"- {t}: {n} {w} — 화면 {', '.join(s)}" for (n, w), s in by.items()]
         L += [f"- 새 길: {x['from_name']} → {x['to_name']} ({x['label'] or '아이콘'})" for x in d["flows_added"]]
         L += [f"- 끊긴 길: {x['from_name']} → {x['to_name']} ({x['label'] or '아이콘'})" for x in d["flows_removed"]]
-        L += [f"- 화면이 안 부르는 새 서버 기능: {x['name']} {x['what']}" for x in d["routes_added_no_screen"]]
+        L += [f"- 화면이 안 부르는 새 서버 경로: {x['name']} {x['what']}" for x in d["routes_added_no_screen"]]
     if not e["branches"]: L.append("\n코드 구조는 이 사이에 그대로다(기준 커밋이 바뀌지 않았다).")
     if e.get("ai_stale"): L.append(f"\nAI 가 적은 것 중 근거 줄이 바뀐 것: {e['ai_stale']} — 그 부분은 다시 읽기 전에는 믿지 않는다.")
     L += ["", f"## 들어온 PR {len(e['prs'])}"]
@@ -169,7 +169,7 @@ def changes(project: str = "", back: int = 0, repository: str = "") -> str:
     return "\n".join(L)
 
 
-@app.tool(description="고치기 전에 영향 보기. target 에 파일 경로(frontend/…, backend/…, scripts/…), 화면 주소나 이름, 저장소(테이블) 이름, 서버 주소(예: POST /projects/{}/start) 중 하나를 넣는다.")
+@app.tool(description="고치기 전에 영향 보기. target 에 파일 경로(frontend/…, backend/…, scripts/…), 화면 주소나 이름, 데이터 테이블 이름, 서버 경로(예: POST /projects/{}/start) 중 하나를 넣는다.")
 def impact(target: str, project: str = "", repository: str = "") -> str:
     project_name = need(project); m = scoped_map(project_name, repository); screen_lookup=m; t = target.strip(); L = []
     conf = project_store.config(project_name)
@@ -187,7 +187,7 @@ def impact(target: str, project: str = "", repository: str = "") -> str:
     from ai_extract import handler
     def bare(r):return (None,{'key':handler(r),'name':m.req_name(r),'route':r,'btns':[]})  # a route no mapped screen sends
     untested_repositories = set()
-    untested = []  # 이 답에 나온 서버 기능 중 테스트를 잇지 못한 것
+    untested = []  # 이 답에 나온 서버 경로 중 테스트를 잇지 못한 것
     affected_files=set()
     def route_lines(rs):
         screens.update(p for p,_ in rs if p)
@@ -200,7 +200,7 @@ def impact(target: str, project: str = "", repository: str = "") -> str:
             if not rt.get("tests"):
                 untested.append(f"{rt['method']} {rt['path']} ({rt['file']}::{rt['function']})")
                 if rt.get("repository"):untested_repositories.add(rt["repository"])
-            out.append(f"- {r['name']} `{rt['method']} {rt['path']}` ({rt['file']}:{rt['line']}) 화면 {', '.join(scr)}; 저장소 {', '.join(rt.get('tables') or []) or '없음'}; 바깥 {', '.join(rt.get('externals') or []) or '없음'}; 테스트 " + (str(len(rt['tests'])) if rt.get('tests') else '안 보임(아래 안내)'))
+            out.append(f"- {r['name']} `{rt['method']} {rt['path']}` ({rt['file']}:{rt['line']}) 화면 {', '.join(scr)}; 데이터 {', '.join(rt.get('tables') or []) or '없음'}; 바깥 {', '.join(rt.get('externals') or []) or '없음'}; 테스트 " + (str(len(rt['tests'])) if rt.get('tests') else '안 보임(아래 안내)'))
             for name, j, exact in m.jobs_of(key):
                 out.append(f"  - 이 요청 뒤에 {name}에서 이어서 하는 일: {j['name']} — 시작 조건: {j['starts_when']}" + ("" if exact else " (추정)"))
         return out
@@ -215,11 +215,11 @@ def impact(target: str, project: str = "", repository: str = "") -> str:
         o = m.owner_of(t)
         L.append(f"# 파일 {t}" + (f" — {o['name']}의 코드" if o else ""))
         if fs: L.append(f"닿는 화면 {len(fs)}: " + ", ".join(m.label(p) for p in fs[:20]) + (" …" if len(fs) > 20 else ""))
-        if rs: L += ["", "## 이 파일을 거치는 서버 기능"] + route_lines(rs)
+        if rs: L += ["", "## 이 파일을 거치는 서버 경로"] + route_lines(rs)
         cd = [(b, n["name"]) for f, b, n in m.copy_diffs() if f == t]
         if cd: L.append(f"\n주의: {cd[0][1]} 안에 이 파일의 다른 판이 있다 (사본 {', '.join(b for b, _ in cd)}). 고치면 두 판이 갈라진다.")
     elif t in (set(m.table_use()) | set(m.m.get("models",{}).values())):
-        tu=m.table_use(); u = tu.get(t, {"w":{},"r":{}}); L.append(f"# 저장소 {t}")
+        tu=m.table_use(); u = tu.get(t, {"w":{},"r":{}}); L.append(f"# 데이터 {t}")
         L.append("바꾸는 화면: " + (", ".join(m.label(p) for p in u["w"]) or "없음"))
         L.append("읽는 화면: " + (", ".join(m.label(p) for p in u["r"]) or "없음"))
         progs = [n["name"] for n in m.nodes() if t in (n.get("tables") or [])]
@@ -227,7 +227,7 @@ def impact(target: str, project: str = "", repository: str = "") -> str:
         rs=[(p,r) for p,r in rows if t in (r['route'].get('tables') or [])]
         present={r['key'] for _,r in rs}
         rs += [bare(r) for r in m.m.get('backend_routes',[]) if t in r.get('tables',[]) and handler(r) not in present]
-        L += ["", "## 서버 기능"] + route_lines(rs)
+        L += ["", "## 서버 경로"] + route_lines(rs)
     elif t.split(" ")[0].upper() in ("GET", "POST", "PUT", "PATCH", "DELETE"):
         meth, path = t.split(" ", 1)
         rs = [(p, r) for p, r in rows if r["route"]["method"] == meth.upper() and r["route"]["path"] == path.strip() and (not repository or r["route"].get("repository")==repository)]
@@ -235,13 +235,13 @@ def impact(target: str, project: str = "", repository: str = "") -> str:
             rs=[bare(r) for r in m.m.get('backend_routes',[]) if r['method']==meth.upper() and r['path']==path.strip() and (not repository or r.get('repository')==repository)]
         if not repository and len({r['route'].get('repository') for _,r in rs})>1:raise ValueError('Ambiguous request; specify repository')
         screens.update(p for p,_ in rs if p)
-        L.append(f"# 서버 기능 {t}"); L += route_lines(rs) or ["화면에서 부르는 곳이 없다."]
+        L.append(f"# 서버 경로 {t}"); L += route_lines(rs) or ["화면에서 부르는 곳이 없다."]
     elif (p := screen_lookup.find_screen(t)):
-        screens.add(p); L.append(f"# 화면 {m.label(p)} ({p}) — 묶음 {m.group_of(p) or '없음'}")
+        screens.add(p); L.append(f"# 화면 {m.label(p)} ({p}) — 기능 묶음 {m.group_of(p) or '없음'}")
         es = [e for e in m.edges() if not e["menu"]]
         L.append("오는 화면: " + (", ".join(f"{m.label(e['from'])}({e['label'] or '아이콘'})" for e in es if e["to"] == p) or "없음"))
         L.append("가는 화면: " + (", ".join(f"{m.label(e['to'])}({e['label'] or '아이콘'})" for e in es if e["from"] == p) or "없음"))
-        L += ["", "## 서버 기능"] + route_lines([(p, r) for r in m.requests(p)])
+        L += ["", "## 서버 경로"] + route_lines([(p, r) for r in m.requests(p)])
     else:
         candidates = [c for c in m.m.get("connection_candidates", []) if t in (c.get("path"), c.get("method", "") + " " + c.get("path", ""))]
         if candidates: return "Unverified cross-repository candidates (not confirmed calls):\n" + json.dumps(candidates, ensure_ascii=False)
@@ -274,7 +274,7 @@ def impact(target: str, project: str = "", repository: str = "") -> str:
     return "\n".join(L)
 
 
-@app.tool(description="테스트 찾는 규칙 고치기. files 는 테스트 파일 이름 모양(예: test_*.py), calls 는 테스트가 서버 기능을 부르는 모양(자리 <method> <path> <function> <module>). 지금 규칙을 모두 다시 넘긴다. 저장한 뒤 refresh 로 결과를 본다.")
+@app.tool(description="테스트 찾는 규칙 고치기. files 는 테스트 파일 이름 모양(예: test_*.py), calls 는 테스트가 서버 경로를 부르는 모양(자리 <method> <path> <function> <module>). 지금 규칙을 모두 다시 넘긴다. 저장한 뒤 refresh 로 결과를 본다.")
 def set_test_rules(files: list[str], calls: list[str], project: str = "", repository: str = "") -> str:
     p = need(project)
     for t in calls: mapcore.call_regex(t)  # 틀린 모양이면 여기서 ValueError 로 돌려보낸다
@@ -285,12 +285,12 @@ def set_test_rules(files: list[str], calls: list[str], project: str = "", reposi
     return "Saved test rules for the selected repository; refresh to apply."
 
 
-@app.tool(description="규칙으로 안 잡히는 테스트 하나를 지도에 남기기. route 는 서버 기능(예: DELETE /generations/{}), file 은 테스트 파일, line 은 그 테스트에서 서버 기능을 부르는 줄 번호, quote 는 그 줄의 글자를 그대로(6자 이상). 그 줄에 그 글자가 없으면 저장하지 않는다.")
+@app.tool(description="규칙으로 안 잡히는 테스트 하나를 지도에 남기기. route 는 서버 경로(예: DELETE /generations/{}), file 은 테스트 파일, line 은 그 테스트에서 서버 경로를 부르는 줄 번호, quote 는 그 줄의 글자를 그대로(6자 이상). 그 줄에 그 글자가 없으면 저장하지 않는다.")
 def record_test(route: str, file: str, line: int, quote: str, project: str = "", repository: str = "") -> str:
     return project_store.record_test(need(project), repository, route, file, line, quote)
 
 
-@app.tool(description="상세 지도 분석 요청과 JSON schema를 받는다. AI를 실행하지 않는다. mode가 full이면 전체 schema, review면 저장된 목록(known)을 다시 쓰지 않고 keep·drop과 고친 항목만, patch면 바뀐 파일(inspect)과 다시 확인할 항목(recheck)만 낸다. 지금 연결된 MCP 에이전트가 자신의 모델로 analysis_source의 코드를 읽고 record_analysis로 결과를 제출한다. 멀티레포는 repository를 지정한다.")
+@app.tool(description="상세 지도 분석 요청과 JSON schema를 받는다. AI를 실행하지 않는다. mode가 full이면 전체 schema, review면 저장된 목록(known)을 다시 쓰지 않고 keep·drop과 고친 항목만, patch면 바뀐 파일(inspect)과 다시 확인할 항목(recheck)만 낸다. 지금 연결된 MCP 에이전트가 자신의 모델로 analysis_source의 코드를 읽고 record_analysis로 결과를 제출한다. 저장소가 여러 개면 repository를 지정한다.")
 def analyze(project: str = "", repository: str = "", branch: str = "dev", lang: str = "ko") -> str:
     import ai_extract
     return json.dumps(ai_extract.request(need(project),branch,lang,repository),ensure_ascii=False)
@@ -308,25 +308,25 @@ def record_analysis(project: str, repository: str, branch: str, lang: str, commi
     return ai_extract.record(need(project),repository,branch,lang,commit,configuration,result_json,base)
 
 
-@app.tool(description="지금 코드 기준으로 아직 없거나 오래된 분석 목록(상세 지도·구성과 프로그램별 일·화면 묶음·요청 단계·변경 설명)과 기준값을 받는다. 읽기만 하고 AI·새로고침을 실행하지 않는다. 작업 하나를 저장할 때마다 다시 호출해 다음 작업과 새 대상을 받는다. repository를 비우거나 *이면 연결한 코드 전체.")
+@app.tool(description="지금 코드 기준으로 아직 없거나 오래된 분석 목록(상세 지도·서비스 구성과 프로그램이 하는 일·기능 묶음·동작 과정·변경 설명)과 기준값을 받는다. 읽기만 하고 AI·새로고침을 실행하지 않는다. 작업 하나를 저장할 때마다 다시 호출해 다음 작업과 새 대상을 받는다. repository를 비우거나 *이면 연결한 코드 전체.")
 def analysis_plan(project: str = "", branch: str = "dev", lang: str = "ko", repository: str = "") -> str:
     import ai_extract
     return json.dumps(ai_extract.plan(need(project),branch,lang,repository),ensure_ascii=False)
 
 
-@app.tool(description="묶음(groups), 전체 구조(system), 프로그램 작업(jobs), 요청 단계(steps)의 분석 안내·입력·schema를 받는다. AI를 실행하지 않는다. 연결된 에이전트가 analysis_source로 코드를 읽고 record_ai_task로 제출한다. jobs target은 node ID, steps target은 화면 주소, @routes:[route keys], 또는 화면 주소@routes:[그 화면의 route keys]. 멀티레포는 repository 필수.")
+@app.tool(description="기능 묶음(groups), 서비스 구성(system), 프로그램이 하는 일(jobs), 동작 과정(steps)의 분석 안내·입력·schema를 받는다. AI를 실행하지 않는다. 연결된 에이전트가 analysis_source로 코드를 읽고 record_ai_task로 제출한다. jobs target은 node ID, steps target은 화면 주소, @routes:[route keys], 또는 화면 주소@routes:[그 화면의 route keys]. 저장소가 여러 개면 repository를 꼭 넣는다.")
 def request_ai_task(project: str, task: str, repository: str = "", branch: str = "dev", lang: str = "ko", target: str = "") -> str:
     import ai_extract
     return json.dumps(ai_extract.task_request(need(project),task,branch,lang,repository,target),ensure_ascii=False)
 
 
-@app.tool(description="request_ai_task의 record_arguments와 결과 JSON을 제출한다. 커밋·설정·입력 변경과 원문 근거를 검사하며 실패하면 기존 결과를 보존한다. 사람이 작성한 전체 구조는 덮지 않고 system.ai에 제안을 저장한다. AI 제공자·CLI에 의존하지 않는다.")
+@app.tool(description="request_ai_task의 record_arguments와 결과 JSON을 제출한다. 커밋·설정·입력 변경과 원문 근거를 검사하며 실패하면 기존 결과를 보존한다. 사람이 작성한 서비스 구성은 덮지 않고 system.ai에 제안을 저장한다. AI 제공자·CLI에 의존하지 않는다.")
 def record_ai_task(project: str, repository: str, task: str, branch: str, lang: str, target: str, commit: str, configuration: str, snapshot: str, result_json: str) -> str:
     import ai_extract
     return ai_extract.task_record(need(project),repository,task,branch,lang,target,commit,configuration,snapshot,result_json)
 
 
-@app.tool(description="문제별 변경 설명 요청. 저장된 비교 구간의 PR·이슈 근거와 schema를 받는다. AI를 실행하지 않는다. repository를 비우면 프로젝트 전체를 다룬다. briefing_source로 근거를 읽고 record_briefing으로 저장한다. refresh는 호출하지 않는다.")
+@app.tool(description="문제별 변경 설명 요청. 저장된 비교 구간의 PR·이슈 근거와 schema를 받는다. AI를 실행하지 않는다. repository를 비우면 서비스 전체를 다룬다. briefing_source로 근거를 읽고 record_briefing으로 저장한다. refresh는 호출하지 않는다.")
 def request_briefing(project: str, repository: str = "", branch: str = "dev", lang: str = "ko") -> str:
     import briefing
     return json.dumps(briefing.request(need(project),repository,branch,lang),ensure_ascii=False)
@@ -350,7 +350,7 @@ def change_briefing(project: str, repository: str = "", branch: str = "dev", lan
     return json.dumps(briefing.view(need(project),repository,branch,lang),ensure_ascii=False)
 
 
-@app.tool(description="이름으로 찾기: 화면·버튼·서버 기능 이름·주소·PR/이슈 번호. impact 에 넣을 대상을 고를 때 쓴다.")
+@app.tool(description="이름으로 찾기: 화면·버튼·서버 경로 이름·주소·PR/이슈 번호. impact 에 넣을 대상을 고를 때 쓴다.")
 def find(query: str, project: str = "", repository: str = "") -> str:
     from ai_extract import handler
     m = scoped_map(need(project), repository); q = query.lower().lstrip("#"); out = []
@@ -358,20 +358,20 @@ def find(query: str, project: str = "", repository: str = "") -> str:
         p = x["path"]
         if q in m.label(p).lower() or q in p.lower(): out.append(f"화면 {m.label(p)} ({p})")
         for r in m.requests(p):
-            if q in r["name"].lower() or q in r["route"]["path"].lower(): out.append(f"서버 기능 {r['name']} `{r['route']['method']} {r['route']['path']}` — 화면 {m.label(p)}")
+            if q in r["name"].lower() or q in r["route"]["path"].lower(): out.append(f"서버 경로 {r['name']} `{r['route']['method']} {r['route']['path']}` — 화면 {m.label(p)}")
     linked={r['key'] for x,_ in m.visible() for r in m.requests(x['path'])}
     for route in m.m.get('backend_routes',[]):
         if repository and route.get('repository')!=repository:continue
         if handler(route) in linked:continue
         if q in str(route.get('function','')).lower() or q in route['path'].lower() or q in route.get('source_file',route['file']).lower():
-            out.append(f"서버 기능 {m.req_name(route)} `{route['method']} {route['path']}` — {route['file']}")
+            out.append(f"서버 경로 {m.req_name(route)} `{route['method']} {route['path']}` — {route['file']}")
     st = m.status
     for pr in st.get("open_prs", []) + st.get("merged_prs", []):
         if q == str(pr["number"]) or q in pr["title"].lower(): out.append(f"PR #{pr['number']} {pr['title']} — 화면 {len(pr['screens'])}곳")
     for i in st.get("issues", []):
         if q == str(i["number"]) or q in i["title"].lower(): out.append(f"이슈 #{i['number']} {i['title']}" + (f" — 화면 {len(i['screens'])}곳" if i["screens"] else " — 화면 연결 없음"))
     for t in sorted(set((m.m.get("models") or {}).values())):
-        if q in t.lower(): out.append(f"저장소 {t}")
+        if q in t.lower(): out.append(f"데이터 {t}")
     out = list(dict.fromkeys(out))
     return "\n".join(out[:40]) + (f"\n… {len(out) - 40}개 더" if len(out) > 40 else "") if out else "\n".join(["지도에서 일치하는 대상을 찾지 못했습니다.",*scope_notes(m)])
 
