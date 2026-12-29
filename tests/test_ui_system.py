@@ -210,3 +210,108 @@ class WindowSizes(unittest.TestCase):
       with self.subTest(engine='WKWebView',mode=mode,size=(width,height)):
        output=subprocess.run([str(probe),str(path),str(width),mode,str(height)],capture_output=True,text=True,timeout=30,check=True)
        self.assertEqual(json.loads(output.stdout.strip()),[])
+
+
+# Shared parts built once (DESIGN.md 「공통 부품」): one filled primary per screen, its text contrast in both modes,
+# the confirm dialog (Esc keeps, busy blocks), and the failure notice that keeps the raw error out of its text.
+PARTS_CHECKS=r'''
+(async()=>{
+ const errors=[],check=(v,m)=>{if(!v)errors.push(m)},wait=(ms=50)=>new Promise(r=>setTimeout(r,ms));
+ try{
+  for(let i=0;i<100&&!window.appControlReady;i++)await wait(20);
+  const dark=window.uiExpectedDark ?? (new URLSearchParams(location.search).get('mode')==='dark');
+  const channel=c=>{const v=String(c).match(/[\d.]+/g).slice(0,3).map(n=>Number(n)/255);return v.map(n=>n<=0.03928?n/12.92:((n+0.055)/1.055)**2.4);};
+  const lum=c=>{const [r,g,b]=channel(c);return 0.2126*r+0.7152*g+0.0722*b;};
+  const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+0.05)/(y+0.05);};
+  const shown=e=>e.offsetWidth>0&&e.offsetHeight>0;
+  const filled=root=>[...root.querySelectorAll('.btn.primary')].filter(shown);
+  // The top open dialog is the screen; without one the window (map, panel and banner) is.
+  const screen=()=>{const open=[...document.querySelectorAll('dialog[open]')].pop();return open?filled(open):[$('map'),$('insp'),$('release-banner')].flatMap(filled);};
+  const one=where=>{const f=screen();check(f.length<=1,'More than one filled primary button '+where+': '+f.map(b=>b.id||b.textContent).join(', '));return f[0];};
+  for(const view of ['sys','map','changes']){S.view=view;S.sel=null;S.agentPrompt=null;render();one('map '+view);}
+  S.view='map';render();document.querySelector('[data-scr="web::/items"]').click();await wait();one('selected screen');
+  // Analysis panel: the board's Analyze wins over the chat side.
+  window.appAnalysisFixture=true;window.unitBoard={repositories:[{repository:'web',units:[['folder:lib','folder','lib',3,'pending','']],coverage:{tracked:3,in_units:3,indexed:3,excluded:{},truncated:false}}],totals:{units:1,pending:1},calls:{rules:0,labeling:1,structure:0,unit:0,total:1}};
+  openAnalysisPanel();AnalysisRun.checkAccount();await wait(300);
+  check(['startFullAnalysis','startAppAnalysis'].includes(one('analysis with a board')?.id),'The analysis start is not the primary button');
+  // A prepared chat request beside the board start: still one primary.
+  S.analysisRequest={scope:{project:S.project,repository:S.repository,branch:S.branch,lang:S.lang},command:'analysis_plan',target:'',handoff:'Fictional request',tasks:[{task:'analysis',repository:'web'}],blocked:[],requirements:[],copied:false,state:'prepared'};
+  S.agentPurpose='analysis';S.agentPrompt='Fictional request';renderAgentPrompt();await wait(200);one('analysis with a prepared request');
+  S.analysisRequest.copied=true;renderAgentPrompt();await wait(100);one('analysis after copying');
+  window.unitBoard=null;window.appAnalysisFixture=false;
+  // The decision itself: the start wins over the chat side; without a start the chat side keeps one.
+  const decide=html=>{const box=document.createElement('div');box.innerHTML=html;const key=analysisPrimary(box);return [key,[...box.querySelectorAll('.btn.primary')].map(b=>b.id || b.dataset.analysisTask)];};
+  const chatOnly=decide('<button class="btn primary" id="cpAgent"></button><button class="btn primary" data-analysis-task="analysis_plan"></button>');
+  check(chatOnly[0]==='chat-copy' && chatOnly[1].join()==='cpAgent','Without a board start the chat copy is not the one primary: '+JSON.stringify(chatOnly));
+  const both=decide('<button class="btn primary" id="cpAgent"></button><button class="btn primary" id="retryAppAnalysis"></button><button class="btn primary" id="startFullAnalysis"></button>');
+  check(both[0]==='start' && both[1].join()==='startFullAnalysis','The board start does not win: '+JSON.stringify(both));
+  S.analysisRequest=null;S.agentPrompt=null;render();
+  // Primary text contrast in this mode.
+  renderSettings();$('settings-dialog').showModal();
+  const p=one('settings with a service'),ps=getComputedStyle(p);
+  check(p?.id==='saveRefresh' && $('saveSt') && !$('saveSt').classList.contains('primary'),'Save and refresh is not the settings primary');
+  check(ratio(ps.color,ps.backgroundColor)>=4.5,'Primary text contrast below 4.5:1 '+(dark?'dark':'light')+' '+ps.color+' on '+ps.backgroundColor+' = '+ratio(ps.color,ps.backgroundColor).toFixed(2));
+  check(channel(ps.backgroundColor).join()===channel('rgb(0, 102, 204)').join(),'Primary fill is not Action Blue in '+(dark?'dark':'light')+': '+ps.backgroundColor);
+  const secondary=getComputedStyle($('saveSt'));check(secondary.backgroundColor!==ps.backgroundColor && ratio(secondary.color,secondary.backgroundColor)>=4.5,'Secondary button looks primary or is hard to read');
+  $('settings-dialog').close();
+  const project=S.project;S.project=null;renderSettings();$('settings-dialog').showModal();
+  check(one('settings without a service')?.id==='saveSt' && !$('saveRefresh'),'Without a service Save is the primary and no disabled Save and refresh is drawn');
+  $('settings-dialog').close();S.project=project;
+  // Update window: new version, no new version, finished update.
+  const release=state=>{Object.assign(U,{checked:true,failed:false,job:null,busy:false},state);renderUpdates();if(!$('release-dialog').open)$('release-dialog').showModal();return one('update '+JSON.stringify(state));};
+  check(release({latest:{version:'9.9.9',newer:true,notes:'',url:''}})?.id==='installUpdate','Update now is not the primary with a new version');
+  check(release({latest:{version:'0.0.0',newer:false,notes:'',url:''}})?.id==='checkRelease','Check now is not the primary without a new version');
+  check(release({latest:{version:'0.0.0',newer:false,notes:'',url:''},job:{stage:'completed'}})?.id==='updateConnectionDiagnostic','Connection check is not the primary after an update');
+  $('release-dialog').close();U.job=null;U.latest=null;renderUpdates();
+  openGuide();for(const step of [0,1,2,3]){G.step=step;renderGuide();one('guide step '+step);}closeGuide();
+  // Confirm dialog over a modal window: Esc keeps, the go button closes, busy blocks.
+  const d=$('project-dialog');editProject(false);await wait();guardDialog(d,{dirty:()=>true});
+  d.dispatchEvent(new Event('cancel',{cancelable:true}));await wait();
+  check($('confirm-dialog').open && d.open,'Esc on a window with unsaved input does not ask first');
+  check(document.activeElement===$('confirmKeep') && $('confirmKeep').classList.contains('primary'),'Keep editing is not the focused primary');
+  $('confirm-dialog').dispatchEvent(new Event('cancel',{cancelable:true}));await wait();
+  check(!$('confirm-dialog').open && d.open,'Esc in the confirm dialog discards input');
+  let closing=requestClose(d);await wait();$('confirmGo').click();check(await closing===true && !d.open,'Discard and close does not close');
+  editProject(false);await wait();guardDialog(d,{dirty:()=>true,busy:()=>true});
+  check(await requestClose(d)===false && d.open && !$('confirm-dialog').open,'A busy window closes or asks');
+  guardDialog(d,{});check(await requestClose(d)===true && !d.open,'A window without changes does not close at once');
+  // Failure notice: plain words in the text, the raw error only inside its details.
+  const raw='Traceback (most recent call last)\nValueError: fictional raw detail';
+  $('map').innerHTML=errorHtml(tr('새 지도를 가져오지 못했다.'),raw);
+  const n=$('map').querySelector('.notice');
+  check(n && n.getAttribute('role')==='alert' && !n.querySelector('.notice-body').textContent.includes('fictional raw detail') && n.querySelector('details pre').textContent===raw,'The notice puts the raw error in its text or loses it');
+  check(getComputedStyle(n,'::before').width===getComputedStyle(n,'::before').height && n.innerText.startsWith(tr('새 지도를 가져오지 못했다.')),'The notice icon is missing or read as text');
+  check(plainReason('x: This project is already being updated; try again after it finishes')===tr('다른 새로고침이나 분석이 이 서비스를 쓰고 있다. 끝난 뒤 다시 시도한다.'),'Known backend text is not explained');
+  const nb=getComputedStyle(n.querySelector('.notice-body'));check(ratio(nb.color,getComputedStyle(document.body).backgroundColor)>=4.5,'Notice text is hard to read');
+  setNotice('refresh',noticeHtml({title:'A'}));setNotice('refresh',noticeHtml({title:'B'}));check($('notices').children.length===1 && $('notices').textContent==='B','The same notice key does not replace');
+  setNotice('refresh',null);check(!$('notices').children.length && getComputedStyle($('notices')).display==='none','An empty notice place takes room');
+  // Waiting parts.
+  $('map').innerHTML=skeletonHtml('map')+`<button class="btn" ${busyAttr(true)}>Wait</button><span class="spin"></span>`;
+  check($('map').querySelector('.skeleton[role=status]') && getComputedStyle($('map').querySelector('.spin')).animationName==='spin' && $('map').querySelector('button').disabled,'Waiting parts are missing');
+  render();
+  // Secondary text reaches 4.5:1 on the window, content and control backgrounds.
+  const token=name=>{const probe=document.createElement('i');probe.style.color=`var(${name})`;document.body.append(probe);const c=getComputedStyle(probe).color;probe.remove();return c;};
+  for(const bg of ['--color-bg-window','--color-bg-content','--color-bg-card','--color-bg-group','--color-bg-control']){const r=ratio(token('--color-text-secondary'),token(bg));check(r>=4.5,'Secondary text below 4.5:1 on '+bg+' '+r.toFixed(2));}
+  check(!window.errors.length,'Uncaught fixture errors '+window.errors.join(' | '));
+ }catch(e){errors.push(e.stack)}
+ window.uiSystemResult=JSON.stringify(errors);document.body.dataset.result=window.uiSystemResult;
+})();
+'''
+
+class SharedParts(unittest.TestCase):
+ def test_one_primary_contrast_confirm_and_notice_in_chrome_and_webkit_light_and_dark(self):
+  if not CHROME.exists():self.skipTest('Chrome required')
+  import html
+  with tempfile.TemporaryDirectory() as tmp:
+   tmp=Path(tmp);path=tmp/'parts.html';path.write_text(actual_page().replace(ACTUAL_CHECKS,PARTS_CHECKS))
+   native=sys.platform=='darwin' and shutil.which('swiftc')
+   probe=native and compiled_probe('webkit_style_probe.swift')
+   for mode in ('light','dark'):
+    with self.subTest(engine='Chrome',mode=mode):
+     output=dump_dom(path.as_uri()+'?mode='+mode,tmp/'chrome',budget=8000,window='1280,900',flags=('--force-dark-mode' if mode=='dark' else '--blink-settings=preferredColorScheme=1',))
+     result=re.search(r'data-result="([^"]*)"',output.stdout)
+     self.assertIsNotNone(result,output.stderr[-1000:]);self.assertEqual(json.loads(html.unescape(result[1])),[])
+    if native:
+     with self.subTest(engine='WKWebView',mode=mode):
+      output=subprocess.run([str(probe),str(path),'1280',mode],capture_output=True,text=True,timeout=30,check=True)
+      self.assertEqual(json.loads(output.stdout.strip()),[])

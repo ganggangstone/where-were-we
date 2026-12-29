@@ -122,8 +122,15 @@
   --app-signal-warn-on-dark:#ff9f0a;
   --app-signal-ai:#8944ab;
   --app-signal-ai-on-dark:#bf5af2;
+  --app-ink-secondary:#626262;
   --app-hairline-on-dark:#3a3a3c;
   --app-control-on-dark:#3a3a3c;
+  --app-surface-window-on-dark:#161617;
+  --app-surface-content-on-dark:#1d1d1f;
+  --app-surface-group-on-dark:#232325;
+  --app-surface-card-on-dark:#2c2c2e;
+  --app-backdrop:#0000001a;
+  --app-backdrop-on-dark:#00000080;
   --app-font-mono:SF Mono, ui-monospace, Menlo, monospace;
   --app-leading-wrapped:1.29;
   --app-hairline-width:1px;
@@ -148,4 +155,8 @@
   --app-opacity-dim:0.3;
   --app-opacity-off:0.35;
   --app-opacity-disabled:0.45;
+  --app-control-height:28px;
+  --app-spin-duration:0.8s;
+  --app-spin-turn:360deg;
+  --app-pulse-duration:1.2s;
 }

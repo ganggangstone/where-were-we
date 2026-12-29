@@ -12,15 +12,18 @@
   --color-separator:var(--colors-hairline);
   /* 글자 */
   --color-text:var(--colors-ink);
-  --color-text-secondary:var(--colors-ink-muted-48);
+  --color-text-secondary:var(--app-ink-secondary);
   --color-text-on-fill:var(--colors-on-primary);
-  /* 누를 수 있는 것은 이 색 하나 */
+  /* 누를 수 있는 것은 이 색 하나. 주 단추 바탕은 두 모드 모두 Action Blue(흰 글자 5.57:1) */
   --color-accent:var(--colors-primary);
+  --color-fill-primary:var(--colors-primary);
   --color-focus:var(--colors-primary-focus);
   /* 신호색 (DESIGN.md app) */
   --color-ok:var(--app-signal-ok);
   --color-warn:var(--app-signal-warn);
   --color-ai:var(--app-signal-ai);
+  --color-text-on-signal:var(--colors-on-primary);  /* 신호색으로 채운 작은 표식(실패 상자 아이콘) 위 글자 */
+  --color-backdrop:var(--app-backdrop);
   --color-fill-strong:var(--colors-ink);          /* 유틸리티 버튼, "개발에만" 표시 */
   --color-text-on-strong:var(--colors-on-dark);
   /* 위쪽 막대는 어느 모드에서나 검정 */
@@ -33,10 +36,10 @@
   --color-toolbar-separator:var(--app-hairline-on-dark);
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --color-bg-window:var(--colors-surface-tile-3);
-  --color-bg-content:var(--colors-surface-tile-1);
-  --color-bg-card:var(--colors-surface-tile-2);
-  --color-bg-group:var(--colors-surface-tile-3);
+  --color-bg-window:var(--app-surface-window-on-dark);
+  --color-bg-content:var(--app-surface-content-on-dark);
+  --color-bg-card:var(--app-surface-card-on-dark);
+  --color-bg-group:var(--app-surface-group-on-dark);
   --color-bg-control:var(--app-control-on-dark);
   --color-separator:var(--app-hairline-on-dark);
   --color-text:var(--colors-body-on-dark);
@@ -45,6 +48,8 @@
   --color-ok:var(--app-signal-ok-on-dark);
   --color-warn:var(--app-signal-warn-on-dark);
   --color-ai:var(--app-signal-ai-on-dark);
+  --color-text-on-signal:var(--colors-ink);
+  --color-backdrop:var(--app-backdrop-on-dark);
   --color-fill-strong:var(--colors-on-dark);
   --color-text-on-strong:var(--colors-ink);
 } }
@@ -106,7 +111,10 @@
   --size-inspector:var(--app-inspector-width); --size-column:var(--app-column-width); --size-node:var(--app-node-width); --size-search:var(--app-search-width);
   --size-dot:var(--app-dot); --size-badge:var(--app-badge); --size-bar:var(--app-bar); --size-bar-min:var(--app-bar-min); --size-bar-inline:var(--app-bar-inline);
   --size-wire:var(--app-focus-width);
+  --size-control:var(--app-control-height);
   --size-hairline:var(--app-hairline-width); --size-flow:var(--app-flow-width);
   --lane-indent-1:var(--app-lane-indent-1); --lane-indent-2:var(--app-lane-indent-2); --lane-indent-3:var(--app-lane-indent-3);
   --opacity-dim:var(--app-opacity-dim); --opacity-off:var(--app-opacity-off); --opacity-disabled:var(--app-opacity-disabled);
+  /* 기다리는 표시의 움직임 */
+  --motion-spin:var(--app-spin-duration); --motion-spin-turn:var(--app-spin-turn); --motion-pulse:var(--app-pulse-duration);
 }

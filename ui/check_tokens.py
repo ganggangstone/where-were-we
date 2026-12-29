@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """디자인 값이 DESIGN.md 한 곳에만 있는지 검사한다.
-- app.css, tokens.css, index.html 에 색·px 값이 직접 적혀 있으면 실패한다.
+- app.css, tokens.css, index.html 에 색·px·시간·각도 값이나 box-shadow 가 직접 적혀 있으면 실패한다.
 - tokens.generated.css 가 DESIGN.md 의 표와 다르면(고치고 build 를 안 돌렸으면) 실패한다.
-- index.html·control.js·connection.js 의 스크립트가 화면 값을 글자 그대로 넣으면 실패한다:
+- index.html·control.js·connection.js·onboarding.js·analysis-run.js 의 스크립트가 화면 값을 글자 그대로 넣으면 실패한다:
   el.style.x = / el.style['x'] = / style.setProperty / Object.assign(el.style, {..}) / setAttribute('fill'·'stroke'·..)
   / SVG fill="" stroke-width="" 같은 속성, 따옴표 안의 색·px, 토큰 대체값 var(--x, 값), getPropertyValue(..) || 숫자.
   var(--..) 와 계산식(x + 'px')은 통과한다. 배치 낱말(none, block 등)도 통과한다.
@@ -14,7 +14,8 @@
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
 ui = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else here
-RAW = re.compile(r"#[0-9a-fA-F]{3,8}\b|(rgb|hsl)a?\(|\d*\.?\d+(px|r?em|vw|vh|pt)\b|font-weight\s*:\s*\d|opacity\s*:\s*\.?\d|scale\(\s*\.?\d")
+# 시간(0.8s·200ms)과 각도(360deg)도 디자인 값이다. 그림자는 쓰지 않는다(DESIGN.md).
+RAW = re.compile(r"#[0-9a-fA-F]{3,8}\b|(rgb|hsl)a?\(|\d*\.?\d+(px|r?em|vw|vh|pt)\b|font-weight\s*:\s*\d|opacity\s*:\s*\.?\d|scale\(\s*\.?\d|(?<![\w.-])\d*\.?\d+(ms|s|deg)\b|box-shadow")
 # 스크립트: 따옴표 안의 색·크기 글자, cssText, 홑따옴표 style, 토큰을 읽고 숫자로 대신하기
 JS_RAW = re.compile(r"['\"`]#[0-9a-fA-F]{3,8}['\"`]|(rgb|hsl)a?\(|['\"`]-?\d*\.?\d+(px|r?em|vw|vh|pt)\b|cssText|style='|getPropertyValue\([^)]*\)\)?\s*(\|\||\?\?)\s*\d")
 # 토큰 뒤에 붙인 대체값은 그 값의 사본이다: var(--x, #06c)
@@ -61,7 +62,7 @@ for n, line in enumerate(html.splitlines(), 1):
     for m in re.finditer(r'style="([^"]*)"', line):
         if not re.fullmatch(r"width:\$\{[^}]*\}%", m.group(1)):  # 자료에서 계산하는 막대 길이만 허용
             bad.append(f"index.html:{n}: style=\"{m.group(1)[:50]}\"")
-for fname, text in (("index.html", html), ("control.js", read("control.js")), ("connection.js", read("connection.js")), ("onboarding.js", read("onboarding.js"))):
+for fname, text in (("index.html", html), ("control.js", read("control.js")), ("connection.js", read("connection.js")), ("onboarding.js", read("onboarding.js")), ("analysis-run.js", read("analysis-run.js"))):
     for n, line in enumerate(text.splitlines(), 1):
         found = [m.group(0) for m in JS_RAW.finditer(line)] + [m.group(0) for m in FALLBACK.finditer(line)]
         found += [f"{m.group(1)}={v}" for rx in ASSIGN for m in rx.finditer(line) if (v := literal(m.group(2)))]

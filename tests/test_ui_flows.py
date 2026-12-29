@@ -695,7 +695,7 @@ class Flows(unittest.TestCase):
  window.refreshOutput='web: FAILED: unavailable';
  await doRefresh();await wait();
  assert(!calls.some(c=>c.command==='analysis_plan'),'Failed collection does not prepare an analysis');
- assert($('status').textContent.includes(tr('새 지도를 가져오지 못했다.')),'Keep the collection failure visible');
+ assert($('notices').textContent.includes(tr('새 지도를 가져오지 못했다.')),'Keep the collection failure visible');
 ''')
 
     def test_a_failed_repository_shows_its_failure_once_in_its_own_row(self):
@@ -703,7 +703,7 @@ class Flows(unittest.TestCase):
  window.refreshOutput='web: FAILED: unavailable';window.mutateBundle=b=>{b.project.repositories[0].error='fictional fetch error';};
  await doRefresh();await wait();
  const message=tr('새 지도를 가져오지 못했다');
- assert(!$('status').textContent.includes(message),'The top banner repeats the repository failure: '+$('status').textContent);
+ assert(!$('status').textContent.includes(message) && !$('notices').textContent.includes(message),'The top banner repeats the repository failure: '+$('status').textContent+$('notices').textContent);
  assert(outside($('repository-bar')).split(message).length===2,'The failure shows once in the repository row: '+outside($('repository-bar')));
  const fold=$('repository-bar').querySelector('.repository-detail');
  assert(fold.textContent.includes('fictional fetch error') && !outside($('repository-bar')).includes(tr('오류 내용')),'The error details sit in the repository status fold');
@@ -789,7 +789,7 @@ class Flows(unittest.TestCase):
     def test_stale_button_names_are_not_shown(self):
         self.check(r'''
  window.mutateBundle=b=>{b.project.repositories=[];b.dev=null;b.main=null;};await loadProject('Second',false,'');await wait();
- await doRefresh();assert($('status').textContent===tr('연결한 저장소가 없다. 「저장소 추가·수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.'),'No-code status names the real button: '+$('status').textContent);
+ await doRefresh();assert($('notices').querySelector('[data-notice="refresh"] .notice-title').textContent===tr('연결한 저장소가 없다. 「저장소 추가·수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.'),'No-code notice names the real button: '+$('notices').textContent);
  window.mutateBundle=null;await loadProject('Second',false,'');await wait();
  assert(!$('branch').querySelector('[data-b=main]').title && $('manageRepositories'),'An unconfigured version has no redundant tooltip and can still be set');
  const table=[...Object.keys(UI_EN),...Object.values(UI_EN)].join('\n');
@@ -1066,7 +1066,7 @@ class Flows(unittest.TestCase):
  await applyAppCommand({id:'app-refresh-1',action:'refresh',arguments:{}});await wait();
  assert(calls.filter(c=>c.command==='analysis_plan').length===before+1 && S.analysisRequest.handoff==='After refresh','App-control refresh prepares it too; another project copied request does not block it');
  window.failPlan=true;S.analysisRequest=null;await doRefresh();await wait();
- assert($('status').textContent.startsWith(tr('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.')) && !S.githubFailure,'A preparation error is not a refresh failure');
+ assert($('notices').querySelector('[data-notice="prepare"]')?.textContent.startsWith(tr('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.')) && !$('notices').querySelector('[data-notice="refresh"]') && !S.githubFailure,'A preparation error is not a refresh failure');
  window.failPlan=false;S.analysisRequest=null;
  let release;window.holdPlan=new Promise(r=>release=r);
  $('analyzeMap').click();document.querySelector('[data-analysis-task="analysis_plan"]').click();await wait();
@@ -1101,7 +1101,7 @@ class Flows(unittest.TestCase):
 
     def test_every_screen_and_state_reads_in_one_language_with_consistent_terms(self):
         self.check(r'''
- const hangul=/[가-힣]/,visible=()=>[document.querySelector('header'),$('status'),$('repository-bar'),$('map'),$('insp'),...document.querySelectorAll('dialog[open]')].map(e=>{const c=e.cloneNode(true);c.querySelectorAll('[lang]').forEach(x=>x.remove());document.body.append(c);const t=c.innerText;c.remove();return t;}).join('\n');
+ const hangul=/[가-힣]/,visible=()=>[document.querySelector('header'),$('notices'),$('status'),$('repository-bar'),$('map'),$('insp'),...document.querySelectorAll('dialog[open]')].map(e=>{const c=e.cloneNode(true);c.querySelectorAll('[lang]').forEach(x=>x.remove());document.body.append(c);const t=c.innerText;c.remove();return t;}).join('\n');
  const checkText=(where)=>{const text=visible();
   if(S.lang==='en'){const line=text.split('\n').find(l=>hangul.test(l));assert(!line,'Korean in English UI at '+where+': '+line);}
   else{assert(!/레포|바깥 서비스|서버 주소|코드 기록/.test(text),'Use the agreed UI terms at '+where);}
@@ -1627,7 +1627,7 @@ class Flows(unittest.TestCase):
  const fb=fakeBundle,reads=()=>calls.filter(c=>c.command==='read_project' && c.args.project==='First').length;
  fakeBundle=n=>{if(n==='Second')throw Error('fictional read failure');return fb(n);};
  $('project').value='Second';$('project').dispatchEvent(new Event('change'));await wait();
- assert(S.project==='First' && $('status').classList.contains('error'),'The failed read is reported and First stays shown');
+ assert(S.project==='First' && $('notices').querySelector('[data-notice="open"] .notice.fail'),'The failed read is reported and First stays shown');
  assert($('project').value==='First','The project menu returns to the shown project: '+$('project').value);
  let before=reads();await doRefresh();await wait();
  assert(reads()>before && !$('status').textContent,'Refreshing the shown project reloads it and clears the progress: '+$('status').textContent);
@@ -1695,7 +1695,7 @@ class Flows(unittest.TestCase):
     def test_a_failed_refresh_keeps_the_version_buttons_labelled(self):
         self.check(r'''
  window.failRefresh=true;await doRefresh();
- assert($('status').classList.contains('error') && $('error-detail').textContent.includes('fictional collection error'),'The failure is shown with its original text');
+ assert($('notices').querySelector('.notice.fail details')?.textContent.includes('fictional collection error'),'The failure is shown with its original text');
  const labels=[...document.querySelectorAll('#branch button')].map(b=>b.textContent);
  assert(labels.length===2 && labels[0].includes('HEAD') && labels[1].includes('v1.0'),'Version buttons keep their names: '+JSON.stringify(labels));
 ''')
@@ -1979,9 +1979,11 @@ class UxWriting(unittest.TestCase):
     def test_errors_are_explained_and_keep_the_original_text_in_details(self):
         self.check(r'''
  window.failRefresh=true;await doRefresh();
- assert($('status').classList.contains('error') && $('status').textContent.includes('fictional collection error'),'The status line names the reason: '+$('status').textContent);
- const raw=$('error-detail');
- assert(!raw.hidden && raw.textContent.includes('fictional collection error') && raw.querySelector('[data-copy-error]'),'The original error stays in copyable details');
+ const notice=$('notices').querySelector('[data-notice="refresh"] .notice.fail');
+ assert(notice && notice.querySelector('.notice-title').textContent===tr('새 지도를 가져오지 못했다.') && notice.querySelector('.notice-line').textContent===tr('「오류 내용」을 AI 채팅에 보내면 도움을 받을 수 있다.'),'The notice says what failed and what to do in plain words: '+notice?.textContent);
+ assert(!notice.querySelector('.notice-body').textContent.includes('fictional collection error') && !$('status').textContent,'The original error is not in the notice text or the progress line');
+ const raw=notice.querySelector('details');
+ assert(raw && raw.textContent.includes('fictional collection error') && raw.querySelector('[data-copy-error]'),'The original error stays in copyable details');
  assert(!/SSH/.test(githubErrorText('GITHUB_ACCESS|github.com|me|download|web')) && !/SSH/.test(githubErrorText('GITHUB_ACCESS|github.com|me|fetch|web')),'Download failures do not blame SSH keys');
  assert(githubErrorText('GITHUB_ACCESS|github.com|me|unknown_code|web').indexOf(tr('GitHub 로그인과 인터넷 연결 확인 필요.'))<0,'Unknown failures do not blame login');
  editProject(false);window.failSave=true;$('saveProject').click();await wait(60);
@@ -1997,13 +1999,14 @@ class UxWriting(unittest.TestCase):
  assert($('analysisResultState').querySelector('details')?.textContent.includes('fictional read failure'),'Result read errors keep details inside the status');
  U.latest={version:'9.9.9',newer:true,notes:'',url:''};
  const cause=e=>{U.job={stage:'failed',version:'9.9.9',error:e};return updateMessage();};
- assert(analysisRequestError('Traceback (most recent call last):\n  File "/Users/someone/x.py", line 1\nValueError: Refresh this repository first')===tr('AI에 보낼 글을 만들지 못했다.')+' Refresh this repository first','The request failure names the reason inline');
+ // The raw reason stays in the notice's 「오류 내용」 details only; the sentence does not repeat it.
+ assert(analysisRequestError('Traceback (most recent call last):\n  File "/Users/someone/x.py", line 1\nValueError: Refresh this repository first')===tr('AI에 보낼 글을 만들지 못했다.'),'The request failure does not paste the raw reason into its sentence');
  assert(!$('updateConnectionDiagnostic'),'No reconnect step without a completed update');
  assert(cause('The previous update was interrupted. Recovery copy: /safe/recovery')===tr('업데이트가 도중에 멈췄다. 「오류 내용」에 복구 방법이 있다.'),'A preserved recovery copy is not a failed restore');
  assert(cause('Could not reopen the updated app: x; disk full. Recovery copy: /b')===tr('이전 버전을 자동으로 복구하지 못했다. 「오류 내용」에 복구 파일 위치가 있다.'),'A failed rollback is named');
  assert(cause('Open the Homebrew-installed app to update it here')===tr('앱에서 업데이트하려면 Homebrew로 설치해야 한다. 「직접 업데이트하기」에 터미널 명령이 있다.'),'Install origin precondition');
  assert(cause('Another app update is already running')===tr('이미 업데이트 중이다.'),'Busy update');
- assert(cause('Could not copy the app for recovery')===tr('새 버전을 설치하지 못했다.')+' Could not copy the app for recovery','A failed backup before installing is not a failed restore');
+ assert(cause('Could not copy the app for recovery')===tr('새 버전을 설치하지 못했다.'),'A failed backup before installing is not a failed restore');
  assert(cause('Could not restore app: busy. Preserved files: /p')===tr('이전 버전을 자동으로 복구하지 못했다. 「오류 내용」에 복구 파일 위치가 있다.'),'Explicit restore failure');
  assert(cause('Wait for collection or AI work to finish before updating')===tr('새로고침이나 분석이 끝나면 업데이트할 수 있다.'),'Busy precondition');
  assert(cause('Homebrew does not have the requested stable version yet')===tr('Homebrew에 새 버전이 올라오면 업데이트할 수 있다.'),'Version not ready');
@@ -2018,7 +2021,8 @@ class UxWriting(unittest.TestCase):
 
     def test_settings_read_failure_keeps_the_original_error(self):
         self.check(r'''
- assert($('status').classList.contains('error') && $('status').textContent.startsWith(tr('설정을 읽지 못했다.')) && $('error-detail').textContent.includes('fictional settings read failure'),'Settings read failure is explained with its original text');
+ const notice=$('notices').querySelector('[data-notice="settings"] .notice.fail');
+ assert(notice && notice.querySelector('.notice-title').textContent===tr('설정을 읽지 못했다.') && notice.querySelector('details').textContent.includes('fictional settings read failure') && !notice.querySelector('.notice-body').textContent.includes('fictional settings read failure'),'Settings read failure is explained with its original text in details');
 ''',query='&settingsFail=1')
 
     def test_baseline_notice_only_for_since_previous_refresh_and_names_the_next_refresh(self):

@@ -30,7 +30,9 @@ class TokenCheckTest(unittest.TestCase):
 
     def test_css_literals_fail(self):
         for text in (".x { opacity:.5 }", ".x { font-weight:500 }", ".x:active { transform:scale(0.95) }",
-                     ".x { margin:1rem }", ".x { height:50vh }", ".x { color:hsl(0 0% 50%) }", ".x { color:#0066cc }"):
+                     ".x { margin:1rem }", ".x { height:50vh }", ".x { color:hsl(0 0% 50%) }", ".x { color:#0066cc }",
+                     ".x { box-shadow:inset 0 0 0 var(--size-hairline) var(--color-text) }", ".x { animation:spin .8s linear infinite }",
+                     ".x { transition:opacity 200ms }", ".x { transform:rotate(360deg) }"):
             with self.subTest(text=text):
                 shutil.copy(os.path.join(UI, "app.css"), os.path.join(self.ui, "app.css"))
                 self.append("app.css", "\n" + text + "\n")
@@ -42,6 +44,7 @@ class TokenCheckTest(unittest.TestCase):
                            "el.style.width = 12 + 'px';", "el.style.opacity = 0.5;", "el.style.setProperty('color', 'red');",
                            "el.style['color'] = 'red';", "Object.assign(el.style, { color: 'red' });",
                            "svg.setAttribute('fill', 'var(--color-accent, #06c)');", "el.setAttribute('stroke-width', 2);"],
+            "analysis-run.js": ["el.style.color = 'red';", "const w = '12px';"],
             "connection.js": ["svg.setAttribute('fill', 'rgba(0,0,0,.2)');", "ln.setAttribute('stroke-width', '2');", "path.setAttribute('stroke', '#888');"],
             "index.html": ["<script>const gap = parseFloat(getComputedStyle(b).getPropertyValue('--space-8')) || 48;</script>",
                            "<i style='width:3px'></i>", '<svg><path stroke-width="1.5" d="M0 0"/></svg>',

@@ -78,7 +78,7 @@ function guideAnalysisBody(m){
   const status=!S.project?tr('서비스 연결 필요'):!m?tr('아직 지도가 없다.'):`<span class="dot ${done?'ok':''}"></span>${tr(GUIDE_ANALYSIS_TEXT[a.state])}`;
   const codes=m && a.codes.length?`<ul>${a.codes.map(c=>`<li data-guide-code><b>${esc(c.name)}</b> · ${tr(GUIDE_CODE_ANALYSIS[c.state])}</li>`).join('')}</ul>`:'';
   const plan=a.state==='remaining'?planSummary({remaining:a.plan.tasks,tasks:[],blocked:a.plan.blocked}):'';
-  const error=G.readError?`<p role="alert" class="s error">${tr('저장한 결과를 읽지 못했다.')}</p>`:!m && S.project && $('status').classList.contains('error')?`<p role="alert" class="s error">${esc($('status').textContent)}</p>`:'';
+  const error=G.readError?`<p role="alert" class="s error">${tr('저장한 결과를 읽지 못했다.')}</p>`:!m && S.project && $('notices').querySelector('.notice.fail')?`<p role="alert" class="s error">${esc($('notices').querySelector('.notice.fail .notice-body').textContent)}</p>`:'';
   const buttons=!S.project?`<button class="btn primary" id="guideToProject">${tr('AI에게 맡기기')}</button>`
     :!m?`<button class="btn primary" id="guideRefresh" ${$('refresh').disabled?'disabled':''}>${tr('↻ 지도 만들기')}</button>`
     :done?`<button class="btn primary" id="guideFinish">${tr('분석 결과 보기')}</button>`
@@ -179,7 +179,7 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||!$('guide').open||e.defaultPrevented)return;
   const top=[...document.querySelectorAll('dialog[open]')].filter(d=>d!==$('guide')).pop();
   e.preventDefault();
-  if(top){top.close();return;}
+  if(top){void requestClose(top);return;}
   if(!document.activeElement?.matches?.('input,textarea,select'))closeGuide('skipped');
 },true);
 $('guide').addEventListener('cancel',e=>{

@@ -218,8 +218,8 @@ const html=fs.readFileSync('ui/index.html','utf8');
 const js=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
 const elements={}, calls=[];let chosen='last_refresh',rejectSave=false;
 const element=id=>elements[id] ||= {innerHTML:'',value:'',options:[{value:'demo'}],checked:false,disabled:false,
-  querySelector:()=>({value:chosen}),querySelectorAll:()=>[],close(){this.open=false;}};
-global.document={getElementById:element,querySelectorAll:()=>[],addEventListener(type,fn){(this.listeners??={})[type]=fn;}};
+  querySelector:()=>({value:chosen}),querySelectorAll:()=>[],close(){this.open=false;},children:[],append(child){this.children.push(child);}};
+global.document={getElementById:element,querySelectorAll:()=>[],createElement:()=>({dataset:{},innerHTML:'',remove(){}}),addEventListener(type,fn){(this.listeners??={})[type]=fn;}};
 global.window={addEventListener(type,fn){(this.listeners??={})[type]=fn;},__TAURI__:{core:{invoke:async(name,args)=>{
   calls.push([name,args]);
   if(name==='read_project')return JSON.stringify({dev:{repo:'/demo',screens:[]},main:null});
@@ -324,7 +324,7 @@ window.__TAURI__={core:{invoke:async(command,args)=>{
   assert(S.projectInfo.repositories[0].name==='Web','Editing must not mutate the loaded project before saving');
   S.lang='en';S.maps={};editProject(true);
   assert(!/[가-힣]/.test($('project-dialog').innerText),'English form must not show untranslated interface text');
-  const shownError=registrationError('ValueError: Use an absolute repository folder path');assert(shownError.startsWith('Enter the full path to the folder containing the code.') && shownError.includes('Use an absolute repository folder path</pre>'),'Use plain English errors and keep the original in details');
+  const shownError=registrationError('ValueError: Use an absolute repository folder path');assert(shownError.includes('<strong class="notice-title">Enter the full path to the folder containing the code.</strong>') && shownError.includes('Use an absolute repository folder path</pre>') && !shownError.slice(0,shownError.indexOf('<details')).includes('Use an absolute repository folder path'),'Use plain English errors and keep the original in details only');
   S.projectInfo={repositories:[{id:'vue',name:'Web',collected:true,commits:{dev:'demo'},
     analysis_scope:{dev:{source:'basic',frontend:'needs_analysis',backend:'disabled'}}}]};
   S.branch='dev';renderRepositories();

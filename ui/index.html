@@ -25,14 +25,15 @@
     <div class="seg light" id="language" role="group" aria-label="언어 / Language"><button data-lang="ko" lang="ko">한국어</button><button data-lang="en" lang="en">English</button></div>
   </div></details>
 </header>
+<div id="notices"></div>
 <p id="status" role="status"></p>
-<details id="error-detail" class="error-detail" hidden></details>
 <div id="repository-bar" hidden></div>
 <dialog id="project-dialog"></dialog>
 <dialog id="settings-dialog" aria-labelledby="settingsTitle"></dialog>
 <div id="release-banner" role="status" hidden></div>
 <dialog id="release-dialog" aria-labelledby="releaseTitle"></dialog>
 <dialog id="guide" aria-labelledby="guideTitle"></dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirmTitle"></dialog>
 <main>
   <div id="map"></div>
   <div id="insp"></div>
@@ -305,7 +306,14 @@ const UI_EN = {
   '저장소': 'Repository',
   '커밋 ': "Commits: ",
   '병합한 PR ': "Merged PRs: ",
-  "개 앞섬 · 기준 ": " ahead of ", "커밋": "Commit", "PR": "PR", "서버 요청을 보낸다": "sends a server request"
+  "개 앞섬 · 기준 ": " ahead of ", "커밋": "Commit", "PR": "PR", "서버 요청을 보낸다": "sends a server request",
+  "다른 새로고침이나 분석이 이 서비스를 쓰고 있다. 끝난 뒤 다시 시도한다.": "Another refresh or analysis is using this service. Try again when it finishes.",
+  "이 서비스를 찾지 못했다. 서비스 목록에서 다시 고른다.": "This service wasn't found. Choose it again from the service list.",
+  "설정 파일을 읽지 못했다. 「설정」에서 다시 저장하면 고쳐진다.": "The settings file couldn't be read. Save in Settings to fix it.",
+  "연결한 저장소가 없다.": "No repository is connected.",
+  "「오류 내용」을 AI 채팅에 보내면 도움을 받을 수 있다.": "Send the error details to your AI chat for help.",
+  "저장하지 않은 입력이 있다.": "You have unsaved changes.", "닫으면 입력한 내용이 사라진다.": "Closing discards what you entered.",
+  "계속 입력": "Keep editing", "버리고 닫기": "Discard and close", "불러오는 중": "Loading"
 };
 const BASELINE_NOTICE = '새로고침할 때마다 비교 시작점이 바뀐다. 「고른 시각부터」를 선택하면 그대로 유지된다.';
 const UI_PATTERN = new RegExp(Object.keys(UI_EN).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
@@ -333,10 +341,77 @@ function lineLegend(items) {
 }
 // 알려진 오류는 번역한 안내로 보여 주고, 원문(경로·명령·복구 위치 포함)은 접힌 칸에서 그대로 읽고 복사할 수 있게 둔다.
 function errorDetails(raw) { return raw ? `<details class="context-help error-detail"><summary>${tr('오류 내용')}</summary><pre class="prompt mono">${esc(raw)}</pre><button class="btn quiet" data-copy-error>${tr('오류 내용 복사')}</button></details>` : ''; }
-function errorHtml(message,raw) { return esc(message)+errorDetails(raw); }
-// 실패 안내 뒤에 원문의 마지막 줄을 이유로 붙인다. 예외 이름과 홈 경로는 떼고, 원문 전체는 「오류 내용」 칸에 둔다.
+// 실패·안내 상자 하나(DESIGN.md 「공통 부품」). 아이콘(app.css .notice::before), 첫 구절(title)은 굵게, 쉬운 말 한 줄(line)은 본문 색, 오류 원문(raw)은 「오류 내용」 펼치기 안에만 둔다.
+// actions:[{id,label}] 는 보조 단추로 그린다. 누를 때 할 일은 부르는 쪽이 id 로 붙인다. title·line·label 은 번역한 글을 받는다.
+function noticeHtml({tone='fail',title='',line='',raw='',actions=[]}={}) {
+  const info=tone==='info',body=[title && `<strong class="notice-title">${esc(title)}</strong>`,line && line!==title && `<span class="notice-line">${esc(line)}</span>`].filter(Boolean).join(' ');
+  const buttons=actions.length?`<div class="notice-actions">${actions.map(a=>`<button class="btn" type="button" id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`:'';
+  return `<div class="notice ${info?'info':'fail'}" role="${info?'status':'alert'}"><p class="notice-body">${body}</p>${buttons}${errorDetails(raw)}</div>`;
+}
+// 알려진 백엔드 원문 → 쉬운 말. 표는 여기 한 곳이다. 모르는 원문은 원인을 짐작하지 않고 「오류 내용」을 가리킨다.
+const PLAIN_REASONS=[
+  ['This project is already being updated','다른 새로고침이나 분석이 이 서비스를 쓰고 있다. 끝난 뒤 다시 시도한다.'],
+  ['Unknown project','이 서비스를 찾지 못했다. 서비스 목록에서 다시 고른다.'],
+  ['Configure a project first','연결한 저장소가 없다.']];
+const UNKNOWN_REASON='「오류 내용」을 AI 채팅에 보내면 도움을 받을 수 있다.';
+// 설정 파일을 읽을 때의 JSON 오류는 다른 JSON 오류와 원문으로 구분되지 않아, 설정을 읽는 곳에서만 이 줄을 쓴다.
+const SETTINGS_FILE_REASON='설정 파일을 읽지 못했다. 「설정」에서 다시 저장하면 고쳐진다.';
+function plainReason(raw) {
+  const text=String(raw ?? '');if(!text.trim())return '';
+  if(text.includes('GITHUB_ACCESS|'))return githubErrorText(text);
+  const hit=PLAIN_REASONS.find(([code])=>text.includes(code));
+  return tr(hit?hit[1]:UNKNOWN_REASON);
+}
+function errorHtml(message,raw) {
+  let line=plainReason(raw);const title=String(message ?? ''),lower=title.toLowerCase();
+  // 첫 구절이 이미 같은 말을 하거나 「오류 내용」을 가리키면 줄을 되풀이하지 않는다.
+  if(line && (title.includes(line) || line===tr(UNKNOWN_REASON) && lower.includes(tr('오류 내용').toLowerCase())))line='';
+  return noticeHtml({tone:'fail',title,line,raw});
+}
+// 원문의 마지막 줄. 예외 이름과 홈 경로는 뗀다. 분석판(analysis-run.js)의 남은 사용처를 위해 둔다.
 function errorReason(raw) { const line=String(raw ?? '').split('\n').map(l=>l.trim()).filter(Boolean).pop() || ''; return line.replace(/^([\w.]*(Error|Exception))\s*:\s*/,'').replace(/\/(Users|home)\/[^/\s]+/g,'~').slice(0,200); }
-function failText(message,raw) { const reason=errorReason(raw); return tr(message)+(reason ? ' '+reason : ''); }
+// 실패 문장. 원문은 붙이지 않는다(원문은 상자의 「오류 내용」 칸에만).
+function failText(message) { return tr(message); }
+// 기다리는 단추: 누르기를 막고 글자 앞에 회전 표시를 붙인다(app.css .btn[aria-busy]).
+const busyAttr = (flag) => flag ? 'disabled aria-busy="true"' : '';
+// 자리표시: 지도(카드 틀), 상세 칸(제목과 줄), 목록 줄. 화면 읽기에는 「불러오는 중」 한 번만 알린다.
+function skeletonHtml(kind='rows') {
+  const bars=kind==='map' ? '<i></i>'.repeat(6) : kind==='inspector' ? '<i class="title"></i><i></i><i></i><i class="short"></i>' : '<i></i><i></i><i class="short"></i>';
+  return `<div class="skeleton${kind==='map'?' map':''}" role="status" aria-busy="true" aria-label="${esc(tr('불러오는 중'))}">${bars}</div>`;
+}
+// 확인 창 하나(#confirm-dialog). 다른 창 위에 겹쳐 뜬다. 「keep」·Esc·바깥 누르기는 false, 「go」는 true 로 끝난다.
+let confirmDone=null;
+function confirmAction({title,lines=[],keep,go}) {
+  const dialog=$('confirm-dialog');
+  if(!dialog.dataset.wired){
+    dialog.dataset.wired='1';
+    dialog.addEventListener('cancel',e=>{e.preventDefault();confirmDone?.(false);});
+    // 닫힘 알림은 늦게 온다. 그사이 새 확인 창이 열렸으면 그 창은 그대로 둔다.
+    dialog.addEventListener('close',()=>{if(!dialog.open)confirmDone?.(false);});
+    dialog.addEventListener('click',e=>{const r=dialog.getBoundingClientRect();if(e.target===dialog && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom))confirmDone?.(false);});
+  }
+  confirmDone?.(false);
+  dialog.innerHTML=`<h2 id="confirmTitle">${esc(title)}</h2>${lines.filter(Boolean).map(line=>`<p>${esc(line)}</p>`).join('')}<div class="ctl dialog-actions"><button class="btn" type="button" id="confirmGo">${esc(go)}</button><button class="btn primary" type="button" id="confirmKeep">${esc(keep)}</button></div>`;
+  return new Promise(resolve=>{
+    const done=value=>{if(confirmDone!==done)return;confirmDone=null;if(dialog.open)dialog.close();resolve(value);};
+    confirmDone=done;
+    $('confirmKeep').onclick=()=>done(false);$('confirmGo').onclick=()=>done(true);
+    dialog.showModal();$('confirmKeep').focus();
+  });
+}
+// 저장하지 않은 입력이 있는 창의 닫기를 한 곳에서 가로챈다. Esc(cancel)와 그 창의 닫기 단추가 모두 requestClose 를 부른다.
+const DIALOG_GUARDS=new WeakMap();
+function formSnapshot(dialog) { return JSON.stringify([...dialog.querySelectorAll('input,select,textarea')].map(el=>['checkbox','radio'].includes(el.type)?el.checked:el.value)); }
+function guardDialog(dialog,{dirty=()=>false,busy=()=>false}={}) {
+  if(!DIALOG_GUARDS.has(dialog))dialog.addEventListener('cancel',e=>{if(e.target!==dialog)return;e.preventDefault();void requestClose(dialog);});
+  DIALOG_GUARDS.set(dialog,{dirty,busy});
+}
+async function requestClose(dialog) {
+  const guard=DIALOG_GUARDS.get(dialog);
+  if(guard?.busy())return false;
+  if(guard?.dirty() && !await confirmAction({title:tr('저장하지 않은 입력이 있다.'),lines:[tr('닫으면 입력한 내용이 사라진다.')],keep:tr('계속 입력'),go:tr('버리고 닫기')}))return false;
+  if(dialog.open)dialog.close();return true;
+}
 function connectionDisplayName(id) {
   const repo=S.projectInfo?.repositories?.find(repo=>repo.id===id);
   return repo ? repo.name || id : id;
@@ -350,9 +425,14 @@ function versionName(branch) {
   const refs=versionRefs(branch),names=[...new Set(refs.map(([,ref])=>ref))];
   return names.join(' · ') || tr('저장소 이름 없음');
 }
-function setStatus(text,error=false,raw='') {
-  const el=$('status');el.textContent=text;el.title=text;el.className=error && text ? 'error' : '';
-  const box=$('error-detail');box.hidden=!(error && text && raw);box.innerHTML=box.hidden ? '' : `<summary>${tr('오류 내용')}</summary><pre class="prompt mono">${esc(raw)}</pre><button class="btn quiet" data-copy-error>${tr('오류 내용 복사')}</button>`;
+// 진행 중 한 줄. 실패·막힘은 setNotice 의 상자로 남긴다.
+function setStatus(text) { const el=$('status');el.textContent=text;el.title=text; }
+// 머리글 아래 남는 상자 자리. 키(open·refresh·settings·prepare·save)마다 하나: 같은 키의 새 안내가 옛것을 덮고, html 이 비면 지운다.
+function setNotice(key,html) {
+  const box=$('notices');let slot=[...(box.children || [])].find(el=>el.dataset.notice===key);
+  if(!html){slot?.remove();return;}
+  if(!slot){slot=document.createElement('div');slot.dataset.notice=key;box.append(slot);}
+  slot.innerHTML=html;
 }
 // 수집 기록에 남은 이름의 [코드 ID]와 데이터 ID(코드::테이블)는 사용자가 붙인 저장소 이름으로 보여 준다. 원래 값은 바꾸지 않는다.
 const displayIds = (text) => String(text ?? '').replace(/\[([a-z][a-z0-9-]*)\]/g, (all, id) => S.projectInfo?.repositories?.some(r => r.id === id) ? '[' + connectionDisplayName(id) + ']' : all);
@@ -429,10 +509,10 @@ function renderUpdates() {
   $('release-dialog').innerHTML = ui`<div class="ctl"><h2 id="releaseTitle">버전·업데이트</h2><span class="spacer"></span><button class="btn" id="closeRelease">닫기</button></div>
     ${metaList([['현재 버전',esc(U.current || '…')],...(release?[['최신 공개 버전',esc(release.version)]]:[])])}
     ${finished ? '' : `<p role="status">${esc(message)}${U.failed && release ? ui` ${tr('전에 확인한 정보다.')}` : ''}</p>`}
-    ${release?.newer ? ui`<div class="sect"><div class="ctl"><button class="btn" id="installUpdate" ${U.installing ? 'disabled' : ''}>지금 업데이트</button></div><details><summary>직접 업데이트하기</summary><pre class="mono release-notes" id="upgradeCommand">${UPGRADE_COMMAND}</pre><div class="ctl"><button class="btn" id="copyUpgrade">업데이트 명령 복사</button><span id="upgradeCopied"></span></div></details></div>` : ''}
+    ${release?.newer ? ui`<div class="sect"><div class="ctl"><button class="btn primary" id="installUpdate" ${U.installing ? 'disabled' : ''}>지금 업데이트</button></div><details><summary>직접 업데이트하기</summary><pre class="mono release-notes" id="upgradeCommand">${UPGRADE_COMMAND}</pre><div class="ctl"><button class="btn" id="copyUpgrade">업데이트 명령 복사</button><span id="upgradeCopied"></span></div></details></div>` : ''}
     <p role="status" id="updateStatus">${esc(updateMessage())}</p>${U.job?.stage==='failed' ? errorDetails(U.job.error || '') : ''}
     ${U.job?.stage==='completed' ? `<p role="status">${tr('업데이트를 마쳤다. AI 연결 다시 확인 필요.')}</p><div class="ctl"><button class="btn primary" id="updateConnectionDiagnostic">${tr('연결 진단')}</button></div>` : ''}
-    <div class="ctl"><button class="btn" id="checkRelease" ${U.busy ? 'disabled' : ''}>${tr(U.busy ? '확인 중…' : '지금 확인')}</button></div>
+    <div class="ctl"><button class="btn ${release?.newer || U.job?.stage==='completed' ? '' : 'primary'}" id="checkRelease" ${U.busy ? 'disabled' : ''}>${tr(U.busy ? '확인 중…' : '지금 확인')}</button></div>
     <p><label><input type="checkbox" id="autoRelease" ${U.auto ? 'checked' : ''}> ${tr('앱을 열 때 새 버전 확인')}</label></p>${metaList([['자동 확인',esc(tr('하루 한 번'))]])}
     ${release ? ui`<div class="sect"><h3>버전 변경 내용</h3><div class="notes">${releaseNotesHtml(release.notes || tr('아직 바뀐 것이 없다.'))}</div><div class="ctl"><button class="btn" id="releasePage">GitHub에서 버전 보기</button></div></div>` : ''}`;
   if ($('updateConnectionDiagnostic')) $('updateConnectionDiagnostic').onclick=()=>{$('release-dialog').close();startConnectionDiagnostic();};
@@ -591,8 +671,8 @@ async function requestAgentAction(command,extra={},silent=false) {
     if(silent && old?.copied && Object.keys(scope).every(key=>old.scope?.[key]===scope[key]) && !['saved','proposal','up_to_date'].includes(old.state))return request;
     S.analysisRequest={scope,command,target:extra.repository ?? S.repository,pins:request.pins,handoff:request.handoff,requirements:request.requirements,tasks:request.tasks,blocked:request.blocked,copied:false,state:request.up_to_date?'up_to_date':request.tasks?.length===0?'blocked':'prepared'};
     if(silent){if($('analyzeMap'))$('analyzeMap').textContent=analysisButtonText();return request;}
-    S.agentPrompt=request.handoff;S.agentPurpose='analysis';renderAgentPrompt();if(typeof AnalysisRun!=='undefined')AnalysisRun.open();setStatus('');return request;
-  } catch(error) {if(!current())return;if(silent)throw error;if(error.code==='choose_code')openAnalysisPanel(command);else setStatus(analysisRequestError(error),true,String(error));}
+    S.agentPrompt=request.handoff;S.agentPurpose='analysis';renderAgentPrompt();if(typeof AnalysisRun!=='undefined')AnalysisRun.open();setStatus('');setNotice('prepare',null);return request;
+  } catch(error) {if(!current())return;if(silent)throw error;if(error.code==='choose_code')openAnalysisPanel(command);else setNotice('prepare',errorHtml(analysisRequestError(error),String(error)));}
 }
 const PLAN_NAMES={analysis:'상세 지도',system:'서비스 전체 보기',groups:'화면 묶음',jobs:'하는 일',steps:'동작 과정',briefing:'변경 설명'};
 function planSummary(request) {
@@ -601,6 +681,15 @@ function planSummary(request) {
   const refresh=request.blocked?.some(b=>/Refresh|refresh|collect again|changed/.test(b.reason))?`<div>${tr('설정이나 코드가 바뀌었다. 새로고침하면 다시 분석할 수 있다.')}</div>`:'';
   const review=request.blocked?.some(t=>t.review_required)?`<button class="btn quiet" id="viewAnalysisProposal">${tr('AI 제안 보기')}</button>`:'';
   return `<div class="s" data-plan>${line(request.remaining?'남은 분석: ':'요청할 분석: ',request.remaining || request.tasks)}${line('AI에 맡기지 못한 분석: ',request.blocked,true)}${refresh}${review}</div>`;
+}
+// 분석 패널의 채운 파란 단추는 하나다(DESIGN.md). 앞에 있는 것이 이긴다: 보드의 「분석하기」, 분석판 새로고침, 다시 시도·시작,
+// 그다음 AI 채팅 쪽(결과 보기·결과 확인·복사·글 만들기). 진 단추는 보조 모양이 된다. 이긴 단추의 종류를 돌려준다.
+const ANALYSIS_PRIMARY=[['start','#startFullAnalysis'],['refresh','#refreshForUnits'],['retry','#retryAppAnalysis'],['start','#startAppAnalysis'],['view-results','#viewAnalysisResults'],['chat-check','#checkAnalysisResults'],['chat-copy','#cpAgent'],['chat-create','[data-analysis-task]']];
+function analysisPrimary(root=$('insp')) {
+  const filled=[...root.querySelectorAll('.btn.primary')];
+  const winner=ANALYSIS_PRIMARY.map(([key,selector])=>[key,filled.find(b=>b.matches(selector))]).find(([,b])=>b);
+  filled.forEach(b=>{if(b!==winner?.[1])b.classList.remove('primary');});
+  return winner?winner[0]:'none';
 }
 // One place for AI analysis: the prepared request, its result check and new requests.
 const ANALYSIS_TASKS = [['analysis_plan','남은 분석 모두 맡기기'],['analysis_request','화면과 서버가 하는 일 보기'],['make_system','서비스 전체 보기'],['suggest_groups','같은 일을 하는 화면 묶기'],['briefing_request','바뀐 것 알아보기']];
@@ -890,14 +979,14 @@ async function loadProject(p, first = true, repository = S.project === p ? S.rep
     if (!(M()?.screens || []).some(x => x.path === S.sel)) { S.sel = null; S.open = null; S.focus = null; }
     S.node = null; if (!sameScope) { S.feat = null; S.bandOpen = {}; S.sysLinesOpen = false; } S.chi = 0;
     if(first && !sameScope && (M()?.structure_index || M()?.structure_indexes?.length))S.view='sys';
-    setStatus(''); render();
+    setStatus(''); setNotice('open',null); if (!sameScope) ['refresh','prepare','save'].forEach(key=>setNotice(key,null)); render();
     if (S.prepareAfterLoad === p) { S.prepareAfterLoad = null; prepareAfterRefresh(p, repository); }
     if (first && S.settings.open_refresh) await doRefresh();
   } catch (e) { if (token === S.loadToken) {
     // A failed read leaves the shown project and code as the wanted ones, so refresh and reload still apply to them.
     S.desiredProject = S.project; S.desiredRepository = S.repository;
     if (S.project) $('project').value = S.project; if ($('repository')) $('repository').value = S.repository;
-    setStatus(failText('서비스를 열지 못했다.',e), true, String(e)); } }
+    setNotice('open',errorHtml(failText('서비스를 열지 못했다.'),String(e))); } }
 }
 async function reloadCurrent() {
   if (S.desiredProject === S.project && S.desiredRepository === S.repository) await loadProject(S.project,false,S.repository);
@@ -922,21 +1011,22 @@ function prepareAfterRefresh(project,repository) {
     .then(request=>{if(!request || request.up_to_date || S.project!==project || S.repository!==repository)return;
       // The new code's own first tasks open the request once; a refresh of other code leaves the marker for the refresh that collects it.
       const open=(request.tasks || []).some(t=>waiting.includes(t.repository));if(open)S.openRequestFor=null;
-      if(open && !$('guide').open)openAnalysisPanel();else setStatus(tr('새로고침을 마쳤다. 「분석하기」에서 AI에 보낼 글을 볼 수 있다.'));})
-    .catch(error=>{if(S.project===project && S.repository===repository)setStatus(failText('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.',error),true,String(error));});
+      setNotice('prepare',null);if(open && !$('guide').open)openAnalysisPanel();else setStatus(tr('새로고침을 마쳤다. 「분석하기」에서 AI에 보낼 글을 볼 수 있다.'));})
+    .catch(error=>{if(S.project===project && S.repository===repository)setNotice('prepare',errorHtml(failText('새로고침을 마쳤다. AI에 보낼 글은 만들지 못했다.'),String(error)));});
 }
 async function doRefresh() {
   const m = S.maps.dev || S.maps.main;
-  if (!m?.repo && !S.projectInfo?.repositories?.length) { setStatus(tr('연결한 저장소가 없다. 「저장소 추가·수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.'), true); return; }
+  if (!m?.repo && !S.projectInfo?.repositories?.length) { setNotice('refresh',noticeHtml({tone:'info',title:tr('연결한 저장소가 없다. 「저장소 추가·수정」에서 GitHub 주소나 저장소 폴더를 추가할 수 있다.')})); return; }
   const project = S.project, repository = S.repository;
   $('refresh').disabled = true; setStatus(tr('연결된 저장소를 읽는 중…'));
   try {
     await refreshConnectedCode(project,repository);
-    S.githubFailure=null;
+    S.githubFailure=null;setNotice('refresh',null);
   } catch (e) { if (S.desiredProject === project && S.desiredRepository === repository) {S.githubFailure={project,error:String(e)};renderRepositories();
     // A repository row that already shows its own failure and details is the one place for it.
-    if((S.projectInfo?.repositories || []).some(r=>r.error && (!repository || r.id===repository)))setStatus('');
-    else setStatus(String(e).includes('GITHUB_ACCESS|') ? githubErrorText(e) : failText('새 지도를 가져오지 못했다.',e),true,String(e));} }
+    setStatus('');
+    if((S.projectInfo?.repositories || []).some(r=>r.error && (!repository || r.id===repository)))setNotice('refresh',null);
+    else setNotice('refresh',errorHtml(String(e).includes('GITHUB_ACCESS|') ? githubErrorText(e) : failText('새 지도를 가져오지 못했다.'),String(e)));} }
   finally { $('refresh').disabled = false; }
 }
 function githubErrorText(error) {
@@ -1175,7 +1265,7 @@ function editProject(create, focus=null) {
       await fillProjects(name);
       dialog.close();await loadProject(name,false,'');
       if(!saved.collection.length && S.openRequestFor?.project===name && (S.projectInfo?.repositories || []).some(r=>!r.collected)) setStatus(tr('연결을 저장했다. 새로고침하면 첫 지도와 AI에 보낼 글이 준비된다.'));
-      if(saved.collection.some(item=>!item.ok)) setStatus(tr('연결을 저장했다. 새로고침하면 빠진 저장소를 다시 가져온다.'),true,saved.collection.filter(item=>!item.ok).map(item=>item.repository+': '+(item.log || item.error)).join('\n'));
+      setNotice('save',saved.collection.some(item=>!item.ok) ? noticeHtml({title:tr('연결을 저장했다. 새로고침하면 빠진 저장소를 다시 가져온다.'),raw:saved.collection.filter(item=>!item.ok).map(item=>item.repository+': '+(item.log || item.error)).join('\n')}) : null);
     } catch(e) {
       $('projectProgress').textContent='';
       $('projectError').innerHTML=String(e).includes('GITHUB_ACCESS')?errorHtml(githubErrorText(e),String(e)):registrationError(e);
@@ -2470,13 +2560,13 @@ function render() {
   renderPendingActions();
   if (S.agentPrompt != null) renderAgentPrompt();
   if(sys || view==='feat')bindStructureIndex();
-  keyboardTargets(); if (refocus) document.querySelector(refocus)?.focus();
+  keyboardTargets(); if (refocus) document.querySelector(refocus)?.focus({ preventScroll: true }); // render 가 위에서 스크롤 위치를 되돌린다. WebKit 은 초점 이동의 스크롤을 늦게 적용해 그 위치를 덮는다.
   if(typeof controlDecoration==='function')controlDecoration();
 }
 
 async function persistSettings(value) {
   if(!value || typeof value!=='object')throw Error('Settings object required');
-  S.settings=JSON.parse(await invoke('save_settings',{json:JSON.stringify(value)}));renderHeader();return S.settings;
+  S.settings=JSON.parse(await invoke('save_settings',{json:JSON.stringify(value)}));if(S.settingsError){S.settingsError=null;setNotice('settings',null);}renderHeader();return S.settings;
 }
 $('q').oninput = () => { S.q = $('q').value; render(); };
 $('q').onkeydown = (e) => { if (e.key === 'Enter' && S._search?.length) openTarget(S._search[0], false); if (e.key === 'Escape') { S.q = ''; $('q').value = ''; render(); } };
@@ -2491,7 +2581,7 @@ function renderSettings() {
     <div class="setting-options"><div>${radio('last_refresh','마지막 새로고침 뒤')}<p class="s" id="baselineNotice" title="${esc(tr(BASELINE_NOTICE))}">${tr('시작점 이동')}</p></div><div>${radio('my_commit','내 마지막 커밋부터')}</div><div>${radio('time','고른 시각부터')}</div></div>
     <label>${tr('시작 시각')} <input type="datetime-local" id="sinceTime" value="${esc(st.since_time)}"></label>
     <h3>${tr('새로고침')}</h3><label class="kv opt"><input type="checkbox" id="openRefresh" ${st.open_refresh?'checked':''}> ${tr('서비스를 열 때 새로고침')}</label>
-    <div class="ctl"><button class="btn primary" id="saveRefresh" ${S.project?'':'disabled'}>${tr('저장하고 새로고침')}</button><button class="btn" id="saveSt">${tr('저장')}</button></div><div id="settingsError" role="alert"></div>`;
+    <div class="ctl">${S.project?`<button class="btn primary" id="saveRefresh">${tr('저장하고 새로고침')}</button><button class="btn" id="saveSt">${tr('저장')}</button>`:`<button class="btn primary" id="saveSt">${tr('저장')}</button>`}</div><div id="settingsError" role="alert"></div>`;
   $('closeSettings').onclick=()=>dialog.close();
   const timeState=()=>{const since=dialog.querySelector('input[name=since]:checked').value;$('sinceTime').disabled=since!=='time';$('baselineNotice').hidden=since!=='last_refresh';};
   dialog.querySelectorAll('input[name=since]').forEach(input=>input.onchange=timeState);timeState();
@@ -2514,15 +2604,15 @@ function renderAgentPrompt() {
   const analysis=S.agentPurpose==='analysis',request=analysis?activeAnalysis():null;
   if(analysis && S.analysisChoice?.task==='saved_scope'){
     $('insp').innerHTML=`<h2>${esc(S.analysisChoice.detailTarget)}</h2>`+AnalysisRun.savedScopeHtml();
-    AnalysisRun.bind();return;
+    analysisPrimary();AnalysisRun.bind();return;
   }
   if(analysis && S.analysisChoice?.area){
     $('insp').innerHTML=`<h2>${tr('영역 AI 설명 (베타)')}</h2><code>${esc(S.analysisChoice.area.prefix)}</code>`+AnalysisRun.html(false);
-    AnalysisRun.bind();return;
+    analysisPrimary();AnalysisRun.bind();return;
   }
   if(analysis && S.analysisChoice?.task==='scope_overview'){
     $('insp').innerHTML=`<h2>${tr('이 서버 경로의 AI 설명 (베타)')}</h2><code>${esc(S.analysisChoice.detailTarget)}</code>`+AnalysisRun.html();
-    AnalysisRun.bind();return;
+    analysisPrimary();AnalysisRun.bind();return;
   }
   const states={up_to_date:'최신 결과',blocked:'분석을 시작할 수 없다. ',proposal_previous:'이전 제안',proposal_partial:'일부 저장 · 제안 별도',prepared:'준비한 글을 AI 채팅에 붙여 넣으면 분석을 맡길 수 있다.',checking:'저장한 결과를 확인하는 중…',missing:'새 결과가 없다. AI가 저장하면 확인할 수 있다.',saved:'결과 저장됨',proposal:'제안 저장됨',partial:'일부 저장 · 나머지 대기',previous:'이전 결과 · 새 저장 없음',stale:'코드 변경 · 다시 요청'};
   const task=request && (ANALYSIS_TASKS.find(t=>t[0]===request.command)?.[1] || (request.command==='make_steps'?'동작 과정':''));
@@ -2540,6 +2630,7 @@ function renderAgentPrompt() {
   const single=SINGLE_TASKS.includes(S.analysisChoice?.task);
   $('insp').innerHTML=analysis?`<h2>${tr('분석하기')} <span class="beta">${tr('베타')}</span></h2>`+(single?'':board)+(typeof AnalysisRun!=='undefined'?(auto=>auto?`<details class="sect" id="automaticAnalysis" ${S.automaticPanelOpen?'open':''}><summary id="toggleAutomaticAnalysis">${tr('자동 분석')} <span class="beta">${tr('베타')}</span>${AnalysisRun.stateLabel()?' · '+esc(AnalysisRun.stateLabel()):''}</summary>${auto}</details>`:'')(AnalysisRun.html(false)):'')+(single?board:'')+`<details class="sect" id="chatRequest" ${chatOpen?'open':''}><summary>${tr('AI 채팅에 요청')} <span class="chip">${tr('요금·한도: 연결한 AI')}</span></summary>${steps}</details>${more}`:
     `<h2>${tr('AI 연결')}</h2>`+(S.agentPromptError?`<div role="alert">${errorHtml(tr('안내를 만들지 못했다. 다시 연결해야 한다.'),S.agentPromptError)}</div>`:helpDetails(`<pre class="prompt mono">${esc(S.agentPrompt)}</pre>`,'연결 안내 보기'))+`<div class="ctl">${S.agentPromptError?'':ui`<button class="btn primary" id="cpAgent">복사</button><span id="cpDone"></span>`}<button class="btn" id="openConnectionDiagnostic">${tr('연결 진단')}</button></div>`;
+  if(analysis)analysisPrimary();
   if($('cpAgent'))$('cpAgent').onclick=async()=>{
     const prompt=analysis?request.handoff ?? S.agentPrompt:S.agentPrompt,copyRequest=S.analysisRequest;
     try {await navigator.clipboard.writeText(prompt);if(analysis?copyRequest!==S.analysisRequest:S.agentPrompt!==prompt)return;if(analysis){copyRequest.copied=true;renderAgentPrompt();}else $('cpDone').textContent=tr('복사됨');}
@@ -2581,7 +2672,7 @@ $('updates').onclick = () => { renderUpdates(); $('release-dialog').showModal();
   const ps = await fillProjects();
   if (ps.length) await loadProject(ps[0]); else { S.firstRun = true; render(); if (typeof guideFirstRun === 'function') guideFirstRun(); }
   // Loading a project clears the status line, so a settings read failure is shown after it.
-  if (S.settingsError) setStatus(failText('설정을 읽지 못했다.',S.settingsError),true,S.settingsError);
+  if (S.settingsError) setNotice('settings',noticeHtml({title:tr('설정을 읽지 못했다.'),line:/JSONDecodeError|Expecting value/.test(S.settingsError)?tr(SETTINGS_FILE_REASON):plainReason(S.settingsError),raw:S.settingsError}));
   window.appControlReady=true;
 })();
 </script>
