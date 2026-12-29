@@ -409,7 +409,7 @@ const AnalysisRun = (() => {
       const key=overviewKey(group)+i,open=openedFeature===key;
       const conditional=members.some(edge=>['path_template','declared_defaults'].includes(edge.basis) || (edge.details || []).some(d=>d.kind==='conditional_filter'));
       const chips=`${members.slice(0,2).map(edge=>`<code class="chip mono">${esc(edge.method)} ${esc(edge.path)}</code>`).join('')}${members.length>2?`<span class="chip">+${members.length-2}</span>`:''}${conditional?`<span class="chip warn">${text('조건','Conditional')}</span>`:''}`;
-      return `<section class="sect"><button class="feature-row" type="button" data-overview-feature="${esc(key)}" aria-expanded="${open}"><strong>${esc(feature.name)}</strong>${item?.role?`<span class="role">${esc(item.role)}</span>`:''}<span class="chips">${chips}</span></button>${open?`<p>${esc(description)}</p>${item?.evidence?.length?claimEvidence(item):''}<ul>${members.map(edgeHtml).join('')}</ul>`:''}</section>`;
+      return `<details class="sect"${open?' open':''}><summary class="feature-row disclosure" data-overview-feature="${esc(key)}"><strong>${esc(feature.name)}</strong>${item?.role?`<span class="role">${esc(item.role)}</span>`:''}<span class="chips">${chips}</span></summary>${open?`<p>${esc(description)}</p>${item?.evidence?.length?claimEvidence(item):''}<ul>${members.map(edgeHtml).join('')}</ul>`:''}</details>`;
     }).join('');
     const commands=(group.cli_entries || []).filter(entry=>entry.command && entry.registration?.quote && entry.registration.line>0).map(entry=>{
       const cobra=entry.kind==='cobra_subcommand';
@@ -440,9 +440,9 @@ const AnalysisRun = (() => {
       const scopeChip=coverage?.total ? `<span class="chip warn">${text('서버 경로','Server routes')} ${coverage.selected.length}/${coverage.total} · ${text('표본','sample')}</span>` : '';
       const resources=open?remainingScopes(group):[];
       const local=resources.length?`<div class="ctl"><label>${text('개요에 없는 서버 경로','Server routes outside this overview')} <select id="overviewLocalScope${index}">${resources.map(resource=>`<option>${esc(resource)}</option>`).join('')}</select></label><button class="btn quiet" id="overviewOpenScope${index}">${text('지도에서 열기','Open in map')}</button></div>`:'';
-      return `<section class="sect overview-head"><button class="btn plain" type="button" id="savedOverview${index}" aria-expanded="${open}">${group.resource?text('서버 경로 설명','Server route explanation'):text('첫 개요','Initial overview')} · ${esc(group.repository ? connectionDisplayName(group.repository) : S.project)}</button>
-        <span class="chips"><code>${esc(group.commit.slice(0,8))}</code><span class="chip">${text('표본 파일','Sampled files')} ${group.files.length}</span><span class="chip">${text('항목','Items')} ${group.items.length}</span>${scopeChip}</span>
-        ${open ? `<div>${overviewTree(group)}${local}</div>` : ''}</section>`;
+      return `<details class="sect overview-head"${open?' open':''}><summary class="disclosure" id="savedOverview${index}"><span>${group.resource?text('서버 경로 설명','Server route explanation'):text('첫 개요','Initial overview')} · ${esc(group.repository ? connectionDisplayName(group.repository) : S.project)}</span>
+        <span class="chips"><code>${esc(group.commit.slice(0,8))}</code><span class="chip">${text('표본 파일','Sampled files')} ${group.files.length}</span><span class="chip">${text('항목','Items')} ${group.items.length}</span>${scopeChip}</span></summary>
+        ${open ? `<div>${overviewTree(group)}${local}</div>` : ''}</details>`;
     }).join('');
   }
   function localResourceCount() {
@@ -452,7 +452,7 @@ const AnalysisRun = (() => {
   }
 
   // ---- Full code analysis: units are saved as they finish and read as a map and cards, not as a wall of text ----
-  const KINDS={route:['서버 경로','Server routes'],screen:['화면','Screens'],program:['프로그램','Programs'],package:['패키지','Packages'],cli:['CLI','CLI'],folder:['폴더','Folders'],map:['지도','Map'],system:['서비스 구성','Service structure'],groups:['기능 묶음','Groups']};
+  const KINDS={route:['서버 경로','Server routes'],screen:['화면','Screens'],program:['프로그램','Programs'],package:['패키지','Packages'],cli:['CLI','CLI'],folder:['폴더','Folders'],map:['지도','Map'],system:['서비스 구성','Service structure'],groups:['기능 묶음','Feature groups']};
   const MAP_KINDS=['map','system','groups'];
   const UNIT_STATES={saved:['저장됨','Saved'],explained:['자세한 설명 있음','Detailed explanation'],named:['이름·설명 있음','Named and described'],working:['분석 중','Analyzing'],local:['앱에서 확인','Checked by the app'],pending:['설명 없음','No explanation'],failed:['설명 맞지 않음',"Didn't match code"],stale:['오래됨','Outdated']};
   // A unit's saved state is its detailed explanation; the map rows (groups, service structure) are simply saved.
@@ -544,7 +544,11 @@ const AnalysisRun = (() => {
     const state=stateText(row);
     const title=mapRow?text(...KINDS[row.kind]):esc(row.name);
     const body=open && expandable?(row.what?`<p class="s">${esc(row.what)} <span class="chip">${text('AI 해석','AI interpretation')}</span></p>`:'')+linkChips(index)+unitDetail(row)+explainButton(row,index):'';
-    return `<li class="unit-card" data-state="${row.state}" data-unit-card="${index}"><button class="unit-head" type="button" data-unit-open="${index}" aria-expanded="${expandable?open:false}" ${expandable||navigates?'':'aria-disabled="true"'}><i class="unit-dot" aria-hidden="true"></i><strong>${title}</strong><span class="chips">${mapRow?'':`<span class="chip">${text(...(KINDS[row.kind] || [row.kind,row.kind]))}</span>`}${multi?`<span class="chip">${esc(connectionDisplayName(row.repo))}</span>`:''}${row.detail==='reused'?`<span class="chip">${text('코드 변경 없음','Code unchanged')}</span>`:''}</span><span class="unit-state chip" data-tone="${running(row)?'working':legendKey(row)}">${running(row)?'<span class="spin" aria-hidden="true"></span> ':''}${state}</span></button>${body}</li>`;
+    const head=`<i class="unit-dot" aria-hidden="true"></i><strong>${title}</strong><span class="chips">${mapRow?'':`<span class="chip">${text(...(KINDS[row.kind] || [row.kind,row.kind]))}</span>`}${multi?`<span class="chip">${esc(connectionDisplayName(row.repo))}</span>`:''}${row.detail==='reused'?`<span class="chip">${text('코드 변경 없음','Code unchanged')}</span>`:''}</span><span class="unit-state chip" data-tone="${running(row)?'working':legendKey(row)}">${running(row)?'<span class="spin" aria-hidden="true"></span> ':''}${state}</span>`;
+    // An item card opens in place (details; its explanation is read after the first open). A map row (map, service structure, feature groups) is not an expander: once saved it moves to that view.
+    const card=expandable?`<details${open?' open':''}><summary class="unit-head disclosure" data-unit-open="${index}">${head}</summary>${body}</details>`
+      :`<button class="unit-head" type="button" data-unit-open="${index}" ${navigates?'':'aria-disabled="true"'}>${head}</button>`;
+    return `<li class="unit-card" data-state="${row.state}" data-unit-card="${index}">${card}</li>`;
   }
   // Board load failures: a refresh reason is a step to take (info, with the shared refresh button); anything else failed to read.
   const refreshReason = value => /\bRefresh\b/.test(decodeError(value).message || String(value ?? ''));
@@ -616,7 +620,7 @@ const AnalysisRun = (() => {
     const rulesNote=b.repositories.some(r=>r.missing_rules?.length)?`<p class="s">${text('내장 읽기 규칙이 없는 언어는 먼저 읽기 규칙을 받아 연결을 읽는다.','Languages without built-in readers first get reading rules, then their connections are read.')}</p>`:'';
     const gaps=b.repositories.flatMap(r=>r.gaps || []);
     const gapNote=gaps.length?`<p class="s" role="status">${text('AI 해석이 없는 부분 '+gaps.length+'곳. 지도는 그대로 남는다.',gaps.length+' parts have no AI interpretation. The map stays.')}</p>`:'';
-    const scopeHtml=`<details class="unit-calls" data-read-scope><summary>${text('읽기 범위','Reading range')}</summary><p class="s">${text('지도는 앱이 직접 계산한다. 이름·기능 묶음·서비스 구성은 AI가 지도 요약만 보고 해석한 것이다. 분석 항목의 설명은 그 항목의 코드 줄을 읽고 만든다.','The app calculates the map itself. Names, groups and the service structure are AI interpretations of a map summary only. An item\'s explanation is made from its code lines.')}</p>${rulesNote}${unitSummary(b)}</details>`;
+    const scopeHtml=`<details class="unit-calls" data-read-scope><summary>${text('읽기 범위','Reading range')}</summary><p class="s">${text('지도는 앱이 직접 계산한다. 이름·기능 묶음·서비스 구성은 AI가 지도 요약만 보고 해석한 것이다. 분석 항목의 설명은 그 항목의 코드 줄을 읽고 만든다.','The app calculates the map itself. Names, feature groups and the service structure are AI interpretations of a map summary only. An item\'s explanation is made from its code lines.')}</p>${rulesNote}${unitSummary(b)}</details>`;
     const start=live?`<div class="unit-run" role="status" aria-live="polite"><span class="chip">${text('Claude 요청','Claude requests')} ${used}/${b.announced?.total ?? calls}</span><button class="btn" id="cancelFullAnalysis" ${busy || run.cancel_requested?busyAttr(true):''}>${run.cancel_requested?text('취소 중…','Cancelling…'):text('분석 취소','Cancel analysis')}</button></div>`
       : scanning ? `<div class="unit-start"><span class="chips"><span class="chip" role="status">${text('파일 확인 중','Checking files')}</span></span><button class="btn primary" id="startFullAnalysis" disabled>${text('분석하기','Analyze')}</button></div>`
       : calls>0 && provider && !providerBusy && !usableNow ? issueHtml(provider,[{id:'checkFullAccount',label:text('계정 확인','Check account')}])
@@ -665,7 +669,12 @@ const AnalysisRun = (() => {
       unitFilter='all';openedUnit=null;void openUnit(row);
       $('insp')?.querySelector?.(`[data-unit-card="${button.dataset.unitCell}"]`)?.scrollIntoView?.({block:'nearest'});
     });
-    root?.querySelectorAll?.('[data-unit-open]').forEach(button=>button.onclick=()=>{const row=unitRows[Number(button.dataset.unitOpen)];if(row)void openUnit(row);});
+    root?.querySelectorAll?.('[data-unit-open]').forEach(button=>{
+      const row=()=>unitRows[Number(button.dataset.unitOpen)];
+      button.onclick=e=>{e?.preventDefault?.();if(row())void openUnit(row());};
+      // Code that sets the card's details open (or closes it) is followed the same way as a press.
+      if(button.tagName==='SUMMARY')button.parentElement.ontoggle=()=>{const r=row();if(r && button.parentElement.open!==(openedUnit===unitKey(r)))void openUnit(r);};
+    });
     root?.querySelectorAll?.('[data-unit-filter]').forEach(button=>button.onclick=()=>{unitFilter=button.dataset.unitFilter;unitLimit=24;paint();});
     if($('unitMore'))$('unitMore').onclick=()=>{unitLimit+=48;paint();};
     if($('startFullAnalysis'))$('startFullAnalysis').onclick=()=>{
@@ -700,7 +709,7 @@ const AnalysisRun = (() => {
     const task = run?.current_task;
     const stats=run?.input_stats;
     const names={resources:text('서버 경로 묶음 설명','Server route group explanations'),overview:text('첫 개요','Initial overview'),full:text('분석하기','Analyze'),steps:text('동작 과정','Action steps'),jobs:text('프로그램이 하는 일','Program jobs'),briefing:text('변경 설명','Change explanation')};
-    const taskName = typeof task === 'string' ? ({refresh:text('새로고침 중','Refreshing'),wait_refresh:text('새로고침이 끝나기를 기다리는 중','Waiting for the refresh to finish')})[task] || task : batchRun && task?.target ? [task.repository,task.target].filter(Boolean).join(' · ') : task ? [task.repository, text(task.task==='overview'?'첫 개요':PLAN_NAMES[task.task] || task.task, ({overview:'Initial overview',analysis:'Detailed map',system:'Service structure',groups:'Groups',jobs:'Program jobs',steps:'Action steps',briefing:'Change explanation'})[task.task] || task.task)].filter(Boolean).join(' · ') : '';
+    const taskName = typeof task === 'string' ? ({refresh:text('새로고침 중','Refreshing'),wait_refresh:text('새로고침이 끝나기를 기다리는 중','Waiting for the refresh to finish')})[task] || task : batchRun && task?.target ? [task.repository,task.target].filter(Boolean).join(' · ') : task ? [task.repository, text(task.task==='overview'?'첫 개요':PLAN_NAMES[task.task] || task.task, ({overview:'Initial overview',analysis:'Detailed map',system:'Service structure',groups:'Feature groups',jobs:'Program jobs',steps:'Action steps',briefing:'Change explanation'})[task.task] || task.task)].filter(Boolean).join(' · ') : '';
     const retryWarning=retryWarned();
     const issue=error || (!retryWarning && run?.error);
     const resources=localResourceCount();
@@ -742,8 +751,11 @@ const AnalysisRun = (() => {
   }
   function bind() {
     bindBoard();
-    $('insp')?.querySelectorAll?.('[data-overview-feature]').forEach(button=>button.onclick=()=>{
-      const key=button.dataset.overviewFeature;openedFeature=openedFeature===key?null:key;paint();
+    // Features and saved overviews are details whose content is drawn from openedFeature/openedOverview: a press changes that and repaints, and code that sets open is followed by toggle.
+    $('insp')?.querySelectorAll?.('[data-overview-feature]').forEach(button=>{
+      const key=button.dataset.overviewFeature,set=open=>{if((openedFeature===key)===open)return;openedFeature=open?key:null;paint();};
+      button.onclick=e=>{e?.preventDefault?.();set(openedFeature!==key);};
+      if(button.parentElement)button.parentElement.ontoggle=()=>set(button.parentElement.open);
     });
     savedOverviews().forEach((group,i)=>{
       const openScope=$('overviewOpenScope'+i);
@@ -754,7 +766,7 @@ const AnalysisRun = (() => {
         const repo=$('moduleRepository');
         if(repo && repo.value!==group.repository){repo.value=group.repository;repo.dispatchEvent(new Event('change'));}
         const target=[...$('moduleGraph').querySelectorAll('[data-local-resource]')].find(el=>el.dataset.localResource===resource);
-        if(target?.getAttribute('aria-expanded')==='false')target.click();
+        if(target?.getAttribute('aria-pressed')==='false')target.click();
         if(!target){
           const flow=overviewIndex(group)?.service_flow;
           const routeGroup=flow?.registered_route_groups?.find(row=>row.resource===resource);
@@ -769,11 +781,13 @@ const AnalysisRun = (() => {
         $('moduleGraph').scrollIntoView({block:'start'});
       };
       const button=$('savedOverview'+i);
-      if(button)button.onclick=()=>{
-        const key=overviewKey(group);
-        openedOverview=button.getAttribute?.('aria-expanded')==='true' || openedOverview===key ? '' : key;
-        paint();
-      };
+      if(button){
+        const key=overviewKey(group),box=button.parentElement;
+        const shown=()=>openedOverview===key || (openedOverview===null && group.format==='overview-v1');
+        const set=open=>{if(shown()===open)return;openedOverview=open?key:'';paint();};
+        button.onclick=e=>{e?.preventDefault?.();set(!shown());};
+        if(box)box.ontoggle=()=>set(box.open);
+      }
     });
     if ($('startAppAnalysis')) $('startAppAnalysis').onclick = () => execute('analysis_run_start');
     if ($('retryAppAnalysis')) $('retryAppAnalysis').onclick = () => execute('analysis_run_retry');

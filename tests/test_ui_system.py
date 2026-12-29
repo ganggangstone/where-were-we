@@ -81,7 +81,7 @@ ACTUAL_CHECKS=r'''
     document.body.style.zoom=zoom;renderRepositories();
     for(const view of ['sys','feat','map','focus','changes']){S.view=view;S.focus=null;S.sel=null;S.agentPrompt=null;render();geometry(lang+view+zoom);}
     S.view='map';S.sel=null;render();const card=document.querySelector('[data-scr="web::/items"]');card.focus();card.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));check(S.sel==='web::/items','Keyboard Enter lost screen');
-    const request=document.querySelector('[data-req]');request.focus();request.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));check(S.open,'Keyboard Space lost request');
+    const request=document.querySelector('[data-req]');check(request.tagName==='SUMMARY','A request row is a native disclosure (the browser opens it from the keyboard)');request.click();check(S.open,'Opening lost request');
     // A long step picture: at its last step ◀ / 다음 ▶ and the counter stay in the right panel and the current step is not under them.
     S.maps.dev.backend_routes[0].flow={steps:Array.from({length:30},(_,i)=>({lane:'서버',text:'Step '+i,file:'api/app/items.py',line:4,quote:'x'}))};render();
     for(let i=0;i<31;i++)$('next').click();
@@ -165,7 +165,7 @@ WINDOW_CHECKS=r'''
   S.lang='ko';renderHeader();renderRepositories();
   S.view='map';S.sel=null;render();
   const card=document.querySelector('[data-scr="web::/items"]');card.focus();card.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
-  const request=document.querySelector('[data-req]');request.focus();request.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));
+  const request=document.querySelector('[data-req]');request.click();
   const route=S.maps.dev.backend_routes[0];
   for(const length of [30,2]){
    route.flow={steps:Array.from({length},(_,i)=>({lane:'서버',text:'Fictional step '+i+' reads the saved record and answers.',file:'api/app/items.py',line:4,quote:'x'}))};

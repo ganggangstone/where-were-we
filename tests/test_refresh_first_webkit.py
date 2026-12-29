@@ -131,7 +131,7 @@ class RefreshFirstWebKit(unittest.TestCase):
  storage.querySelector('summary').click();check(storage.open && storage.innerText.includes('api.py:11'),'Model citation remains discoverable');
  const saved=window.runningAnalysis.saved_overviews[0];
  saved.items[0].evidence=[{file:'form.js',line:7,quote:'const value = form.value;'}];
- await AnalysisRun.check();const evidence=$('insp').querySelector('section.sect > [data-claim-evidence]');
+ await AnalysisRun.check();const evidence=$('insp').querySelector('details.sect > [data-claim-evidence]');
  check(evidence && !evidence.open && evidence.querySelector('summary').innerText.includes('2'),'Multi-line claim keeps citations behind a disclosure');
  evidence.open=true;check(evidence.innerText.includes('form.js:7') && evidence.innerText.includes('const value = form.value;') && evidence.innerText.includes(saved.items[0].file+':'+saved.items[0].line),'Both the primary and supplementary claim sites remain available');
  saved.cli_entries=[{kind:'cobra_subcommand',command:'tool <open>',description:'Read a file',registration:{file:'root.go',line:4,quote:'cmd.AddCommand(open)'},target_file:'open.go',target_evidence:{file:'open.go',line:12,quote:'Use: "open"'},description_evidence:{file:'open.go',line:13,quote:'Short: "Read a file"'}},{kind:'npm_bin',command:'runner',registration:{file:'package.json',line:3,quote:'"bin": "./run.js"'},target_file:'run.js'}];
@@ -160,7 +160,7 @@ class RefreshFirstWebKit(unittest.TestCase):
  const scopePicker=$('overviewLocalScope0');
  check(scopePicker && scopePicker.options.length===1 && scopePicker.value==='/profiles' && $('insp').innerText.includes('1/2'),'Only unreviewed local scopes are offered');
  $('overviewOpenScope0').click();
- check(S.view==='sys' && $('map').querySelector('[data-local-resource="/profiles"]').getAttribute('aria-expanded')==='true','Open the exact local group from a sampled overview');
+ check(S.view==='sys' && $('map').querySelector('[data-local-resource="/profiles"]').getAttribute('aria-pressed')==='true','Open the exact local group from a sampled overview');
  check(!calls.some(c=>c.command==='analysis_run_start'),'Viewing saved evidence starts no AI');
  check(!$('flowFeature') && !$('flowProof').open && $('map').querySelector('[data-flow-operation]'),'Operations precede closed technical evidence');
  check($('flowSources') && !$('flowSources').open && $('map').querySelector('.flow-trace').innerText.includes('client.js'),'Group shows connected code while documentation and module counts stay closed');

@@ -1149,8 +1149,8 @@ class Flows(unittest.TestCase):
  assert(card.tabIndex===0 && card.getAttribute('role')==='button','Cards are focusable buttons');
  card.focus();card.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
  assert(S.sel==='web::/items','Enter selects a screen');
- const row=document.querySelector('[data-req]');row.focus();row.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));
- assert(S.open,'Space opens a request');
+ const row=document.querySelector('[data-req]');assert(row.tagName==='SUMMARY' && !row.hasAttribute('role'),'A request row is a native disclosure the browser opens from the keyboard');row.click();
+ assert(S.open && row.isConnected===false && document.querySelector('details.req[open] > summary[data-req]'),'Opening a request draws it open');
  $('q').value='Worker';$('q').dispatchEvent(new Event('input'));
  $('q').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
  assert(S.view==='sys' && S.node==='api::worker','Enter in search opens the first result');
@@ -1404,7 +1404,7 @@ class Flows(unittest.TestCase):
  mixed.service_flow.feature_groups=[{resource:'/jobs',connection_indexes:[1,2]},{resource:'/users',connection_indexes:[0]}];render();$('moduleDetails').open=false;await wait();
  assert(!$('httpConnection') && !$('moduleDetails').open && graph().innerText.includes('/jobs'),'Refresh-only resource summaries precede collapsed details');
  graph().querySelector('[data-local-resource="/jobs"]').click();assert($('httpConnection').value==='2','Opening a resource selects its first evidenced UI action');
- $('httpConnection').value='0';$('httpConnection').dispatchEvent(new Event('change'));assert(graph().querySelector('[data-local-resource="/users"]').getAttribute('aria-expanded')==='true','Endpoint navigation switches resource and retains evidence');
+ $('httpConnection').value='0';$('httpConnection').dispatchEvent(new Event('change'));assert(graph().querySelector('[data-local-resource="/users"]').getAttribute('aria-pressed')==='true','Endpoint navigation switches resource and retains evidence');
  assert(!window.calls.some(c=>c.command==='analysis_run_start'),'Opening and navigating the structure never executes a model');
 ''')
 
@@ -2081,7 +2081,7 @@ class UxWriting(unittest.TestCase):
  assert(!pane().includes(tr('분석 요청을 준비하는 중…')) && !$('insp').querySelector('#mklog')?.textContent,'No caption beside the analysis button');
  const r={btn:'Save',btns:['Save','Keep'],route:{function:'f'}};
  assert(reqLabel(r)===(S.lang==='en'?'Save and 1 more':'Save 외 1'),'The other-buttons count is one phrase: '+reqLabel(r));
- S.sel=null;S.view='feat';render();if(S.lang==='en')assert(/\d+ groups · \d+ screens?/.test(main()) && !/\b1 screens\b|Screens: |Requests: /.test(main()+pane()),'English counts read naturally: '+main());
+ S.sel=null;S.view='feat';render();if(S.lang==='en')assert(/\d+ feature groups · \d+ screens?/.test(main()) && !/\b1 screens\b|Screens: |Requests: /.test(main()+pane()),'English counts read naturally: '+main());
  S.view='map';render();assert($('map').querySelector('p.lead'),'The screen map keeps its lead sentence');
 ''')
 

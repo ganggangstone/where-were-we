@@ -381,7 +381,7 @@ const intent=calls.find(c=>c.command==='analysis_run_start').args.scope.intent;
 assert(JSON.stringify(intent.only)===JSON.stringify([{repository:'service',target:'route:/c'}]),'Explain targets the clicked unit '+JSON.stringify(intent.only));
 status=runRecord('running',{intent,unit_board:localBoard()});await AnalysisRun.check();await flush();
 let html=$('insp').innerHTML;
-assert(/data-unit-card="[0-9]+">[^]*?aria-expanded="true"[^]*?role="status"><span class="spin" aria-hidden="true"><\/span> Analyzing</.test(html) && !/data-unit-explain/.test(html),'The open card shows its run state and no button');
+assert(/data-unit-card="[0-9]+"><details open><summary [^]*?role="status"><span class="spin" aria-hidden="true"><\/span> Analyzing</.test(html) && !/data-unit-explain/.test(html),'The open card shows its run state and no button');
 const saved=localBoard();saved.repositories[0].units.find(u=>u[0]==='route:/c')[4]='saved';
 native=(command,args)=>command==='analysis_run_status'&&args.view==='units'?saved:command==='analysis_run_status'&&args.view==='unit'?{repository:'service',commit:'abcd1234ef',configuration:'pin',resource:'/c',files:['c.py'],items:[{name:'Make',description:'Makes',file:'c.py',line:1,quote:'def c'}],format:'overview-v1'}:undefined;
 status=runRecord('completed',{intent,unit_board:saved});await AnalysisRun.check();await flush();await flush();
