@@ -37,11 +37,29 @@ const AnalysisRun = (() => {
   const usable = () => provider?.available === true && provider?.authenticated === true && provider?.account && typeof provider.account === 'object';
   function paint() {
     if (shown()) renderAgentPrompt();
-    if ($('analyzeMap')) $('analyzeMap').textContent = analysisButtonText();
+    if (typeof syncAnalyzeButton === 'function') syncAnalyzeButton();
+    else if ($('analyzeMap')) $('analyzeMap').textContent = analysisButtonText();
   }
-  function errorCode(value) {
-    if (typeof value === 'object' && value) return value.code || value.error_code || value.error?.code;
-    try { return JSON.parse(String(value)).error?.code; } catch { return null; }
+  // The native bridge rejects with the backend's stderr as a plain string: {"error":{"code","message"}} on its last line.
+  // One reading of every shape (object, wrapped object, that string) gives {code, message}.
+  function decodeError(value) {
+    if (typeof value === 'object' && value) {
+      if (value instanceof Error) return decodeError(value.message);
+      return {code:value.code || value.error_code || value.error?.code || null, message:String(value.message ?? value.error?.message ?? '')};
+    }
+    const raw=String(value ?? '');
+    for (const line of raw.split('\n').map(l=>l.trim()).filter(Boolean).reverse()) {
+      try { const parsed=JSON.parse(line); if (parsed && typeof parsed==='object') return {code:parsed.error?.code || parsed.code || null, message:String(parsed.error?.message ?? parsed.message ?? '')}; } catch {}
+    }
+    return {code:null, message:raw};
+  }
+  const errorCode = value => decodeError(value).code;
+  // Why a start was refused (analysis_blocked): the backend reason is English, so it is matched here and stays only in 「오류 내용」.
+  function blockedReason(value) {
+    const reason=decodeError(value).message.replace(/^Some analysis is blocked: /,'');
+    if (/This project is already being updated|project\.locked/.test(reason)) return {line:text('다른 새로고침이나 분석이 이 서비스를 쓰고 있다. 끝난 뒤 「분석하기」를 다시 누른다.','Another refresh or analysis is using this service. Press Analyze again when it finishes.')};
+    if (/Review the saved AI structure proposal/.test(reason)) return {line:text('AI가 제안한 서비스 구성을 먼저 확인해야 한다. 「AI 제안 보기」에서 확인한다.','Review the AI proposal first in View AI proposal.'),proposal:true};
+    return {line:text('「오류 내용」에서 이유를 볼 수 있다.','See Error details for why.')};
   }
   function message(value) {
     const code = errorCode(value), messages = {
@@ -76,9 +94,21 @@ const AnalysisRun = (() => {
       worker_start_failed:["분석을 시작하지 못했다. 분석 재시도 필요.","Couldn't start analysis. Try again."]
     };
     // The blocked reason is the plain cause (briefing.request, project.locked); show it here, not elsewhere.
-    if (code === 'analysis_blocked') return text('분석을 시작하지 못했다.','Could not start the analysis.')+' '+errorReason(String(value?.message ?? value?.error?.message ?? value).replace(/^Some analysis is blocked: /,''));
+    if (code === 'analysis_blocked') return text('분석을 시작하지 못했다.','Could not start the analysis.')+' '+blockedReason(value).line;
     return messages[code] ? text(...messages[code]) : text("분석을 시작하지 못했다. 글을 복사하면 AI 채팅에서 분석을 맡길 수 있다.","Couldn't start analysis. Check again or copy the message into your AI chat.");
   }
+  // A failure or refusal as the shared notice (index.html noticeHtml): the plain sentence first, the backend text only in 「오류 내용」.
+  function issueHtml(value, actions=[]) {
+    const code=errorCode(value), raw=decodeError(value).message;
+    if (code === 'analysis_blocked') {
+      const why=blockedReason(value);
+      return noticeHtml({title:text('분석을 시작하지 못했다.','Could not start the analysis.'),line:why.line,raw,actions:why.proposal?[{id:'viewBlockedProposal',label:tr('AI 제안 보기')},...actions]:actions});
+    }
+    return code==='CANCELLED' ? noticeHtml({tone:'info',title:message(value),actions}) : noticeHtml({title:message(value),raw,actions});
+  }
+  // The account check that keeps 「분석하기」 off says so beside it.
+  const accountChecking = () => providerBusy || !provider;
+  const checkingHtml = () => `<span class="s" role="status"><span class="spin" aria-hidden="true"></span> ${text('Claude 계정 확인 중','Checking the Claude account')}</span>`;
   const stateLabel = () => run?.cancel_requested && active() ? text('취소 중…','Cancelling…') : ({
     preparing:text('준비 중…','Preparing…'), running:text('분석 중…','Running…'), saving:text('저장 중…','Saving…'),
     completed:!run?.map_gaps && !(run?.completed_tasks?.length || Number(run?.completed_tasks)>0) && !(run?.tasks?.length || Number(run?.tasks)>0) && run?.intent?.task!=='full'?tr('최신 결과'):run?.map_gaps?text('완료 · 일부 확인 불가','Completed · some parts unconfirmed'):text('완료','Completed'), failed:text('실패','Failed'), cancelled:text('취소됨','Cancelled')
@@ -89,9 +119,12 @@ const AnalysisRun = (() => {
     if (!active() && liveBoard()?.totals?.stale > 0 && liveBoard()?.calls?.total > 0) return text('다시 분석 필요','Reanalysis needed');
     if (!run) return '';
     if (active() && !run.cancel_requested) {
+      // The same count as the panel: Claude requests used out of those announced (a full run's board), else saved tasks.
+      const b = run.unit_board;
+      if (b?.announced?.total) return Object.values(b.used || {}).reduce((n,c)=>n+c,0) + '/' + b.announced.total;
       const done = Array.isArray(run.completed_tasks) ? run.completed_tasks.length : Number(run.completed_tasks || 0);
       const left = Number.isInteger(run.tasks) ? run.tasks : (run.tasks || []).length;
-      return text('진행 중','Running') + (done + left ? ' ' + done + '/' + (done + left) : '');
+      return done + left ? done + '/' + (done + left) : text('진행 중','Running');
     }
     return stateLabel();
   };
@@ -258,7 +291,7 @@ const AnalysisRun = (() => {
   function savedScopeHtml() {
     const group=savedOverviews()[0];
     if(!group)return text('저장한 설명을 읽지 못했다.','Saved explanation unavailable.');
-    if(!group.files)return text('불러오는 중…','Loading…');
+    if(!group.files)return skeletonHtml('rows');
     return `${commitLine(group)}${overviewTree(group)}`;
   }
   const commitLine=group=>`<p class="s">${text('커밋','Commit')} · <code>${esc(group.commit.slice(0,8))}</code></p>`;
@@ -487,11 +520,11 @@ const AnalysisRun = (() => {
   // The unit a card run is explaining: marked working on the live board, or the requested target before the board says so.
   const running=row=>row.state==='working' || active() && !!run?.intent?.only?.some(t=>t.repository===row.repo && t.target===row.id);
   function unitDetail(row) {
-    if(running(row))return `<p class="chips"><span class="chip" role="status">${text(...UNIT_STATES.working)}</span></p>`;
+    if(running(row))return `<p class="chips"><span class="chip" role="status"><span class="spin" aria-hidden="true"></span> ${text(...UNIT_STATES.working)}</span></p>`;
     if(['pending','named'].includes(row.state))return `<p class="chips"><span class="chip">${text('파일','Files')} ${row.count}</span></p>`;
     if(row.state==='failed')return `<p class="s">${text("AI 설명이 코드와 달라 저장하지 않았다.","The explanation didn't match the code, so it wasn't saved.")}</p>`;
     const group=unitDetails.get(unitKey(row));
-    if(group===undefined)return `<p class="s">${text('불러오는 중…','Loading…')}</p>`;
+    if(group===undefined)return skeletonHtml('rows');
     if(group?.local)return localDetail(group);
     if(!group || !group.files)return `<p class="s">${text('저장한 설명을 읽지 못했다.','Saved explanation unavailable.')}</p>`;
     return `${group.stale?`<p class="s">${text('이전 코드 기준','Based on older code')}</p>`:''}${commitLine(group)}${overviewTree(group)}`;
@@ -508,19 +541,41 @@ const AnalysisRun = (() => {
     const state=stateText(row);
     const title=mapRow?text(...KINDS[row.kind]):esc(row.name);
     const body=open && expandable?(row.what?`<p class="s">${esc(row.what)} <span class="chip">${text('AI 해석','AI interpretation')}</span></p>`:'')+linkChips(index)+unitDetail(row)+explainButton(row,index):'';
-    return `<li class="unit-card" data-state="${row.state}" data-unit-card="${index}"><button class="unit-head" type="button" data-unit-open="${index}" aria-expanded="${expandable?open:false}" ${expandable||navigates?'':'aria-disabled="true"'}><i class="unit-dot" aria-hidden="true"></i><strong>${title}</strong><span class="chips">${mapRow?'':`<span class="chip">${text(...(KINDS[row.kind] || [row.kind,row.kind]))}</span>`}${multi?`<span class="chip">${esc(connectionDisplayName(row.repo))}</span>`:''}${row.detail==='reused'?`<span class="chip">${text('코드 변경 없음','Code unchanged')}</span>`:''}</span><span class="unit-state">${state}</span></button>${body}</li>`;
+    return `<li class="unit-card" data-state="${row.state}" data-unit-card="${index}"><button class="unit-head" type="button" data-unit-open="${index}" aria-expanded="${expandable?open:false}" ${expandable||navigates?'':'aria-disabled="true"'}><i class="unit-dot" aria-hidden="true"></i><strong>${title}</strong><span class="chips">${mapRow?'':`<span class="chip">${text(...(KINDS[row.kind] || [row.kind,row.kind]))}</span>`}${multi?`<span class="chip">${esc(connectionDisplayName(row.repo))}</span>`:''}${row.detail==='reused'?`<span class="chip">${text('코드 변경 없음','Code unchanged')}</span>`:''}</span><span class="unit-state chip" data-tone="${running(row)?'working':legendKey(row)}">${running(row)?'<span class="spin" aria-hidden="true"></span> ':''}${state}</span></button>${body}</li>`;
   }
+  // Board load failures: a refresh reason is a step to take (info, with the shared refresh button); anything else failed to read.
+  const refreshReason = value => /\bRefresh\b/.test(decodeError(value).message || String(value ?? ''));
+  function boardProblemHtml(value, retryId) {
+    if (refreshReason(value)) return noticeHtml({tone:'info',title:text('코드가 바뀌어 분석할 목록을 다시 만들어야 한다.','The code changed, so the list to analyze must be rebuilt.'),
+      actions:[{id:'refreshForUnits',label:'\u21bb '+text('새로고침','Refresh'),primary:true,attrs:typeof refreshAttr==='function'?refreshAttr():''}]});
+    return noticeHtml({title:text('분석할 목록을 읽지 못했다.',"Couldn't load the list to analyze."),line:typeof plainReason==='function'?plainReason(decodeError(value).message):'',raw:decodeError(value).message,actions:[{id:retryId,label:text('다시 읽기','Load again')}]});
+  }
+  // The board owns the one main action for the full analysis (and a first overview that has a board).
+  const isFullReady=()=>{const choice=intent();return choice.task==='full' || choice.task==='overview' && S.analysisChoice?.task!=='scope_overview' && !!liveBoard()?.repositories;};
+  const retryWarned=()=>sameScope() && run.state==='failed' && errorCode(run.error)==='interrupted' && run.input_stats?.calls>0;
+  // What keeps the full analysis from running: account, a refused start or a failed run. Shown at the top of the board.
+  function blockingHtml() {
+    const b=liveBoard(),boardStart=(b?.calls?.total ?? 0)>0 && (b?.totals?.units ?? 0)>0;
+    const retryWarning=retryWarned();
+    const issue=error || (!retryWarning && run?.error) || (fullRun() && run.state==='cancelled' ? {code:'CANCELLED'} : null);
+    const canStart=usable() && !providerBusy && !busy && !active();
+    return [boardStart?'':providerBusy?`<p>${checkingHtml()}</p>`:provider && !usable()?issueHtml(provider,[{id:'checkAppAnalysis',label:text('계정 확인','Check account')}]):'',
+      retryWarning?`<div id="retryDeliveryWarning">${noticeHtml({title:text('분석이 멈췄다.','Analysis was interrupted.'),line:text('다시 시작하면 같은 코드가 Claude로 한 번 더 갈 수 있다.','Claude may already have received the last request. Retrying may send it again.'),
+        actions:[{id:'retryAppAnalysis',label:text('현재 코드로 다시 시도','Retry with current code'),attrs:`aria-describedby="retryDeliveryWarning" ${busy?busyAttr(true):canStart?'':'disabled'}`}]})}</div>`:'',
+      issue?issueHtml(issue):''].join('');
+  }
+  let boardIncluded=false;
   function boardHtml() {
+    boardIncluded=false;
     const b=liveBoard(),live=fullRun() && active();
     if(!b) {
       if(!boardError && loadingBoard){
         const quick=boardQuick?.repositories || [],files=quick.reduce((n,r)=>n+r.tracked,0),skipped=quick.reduce((n,r)=>n+Object.values(r.excluded || {}).reduce((a,c)=>a+c,0),0);
         const known=quick.length?` ${text('추적 파일 '+files+'개 · 제외 '+skipped+'개 · 커밋 '+quick[0].commit.slice(0,8),'Tracked files '+files+' · excluded '+skipped+' · code '+quick[0].commit.slice(0,8))}`:'';
-        return `<section class="sect unit-board" data-unit-board="loading" aria-busy="true"><p class="s" role="status">${text("함께 쓰는 파일을 찾는 중…","Finding files that work together\u2026")}${esc(known)}</p></section>`;
+        return `<section class="sect unit-board" data-unit-board="loading" aria-busy="true"><p class="s" role="status">${text("함께 쓰는 파일을 찾는 중…","Finding files that work together\u2026")}${esc(known)}</p>${skeletonHtml('rows')}</section>`;
       }
-      if(!boardError)return fullRun() && run.board_error?`<section class="sect unit-board" data-unit-board="error"><p class="s" role="status">${text('이번 분석의 단위 보드를 읽지 못했다.',"Couldn't load this run's unit board.")} ${esc(errorReason(run.board_error.message))}</p></section>`:'';
-      const refresh=/\bRefresh\b/.test(String(boardError?.message || boardError));
-      return `<section class="sect unit-board" data-unit-board="error"><p class="s">${refresh?text("새로고침하면 함께 쓰는 파일을 다시 찾는다.","Refresh to find files that work together."):text("파일 묶음을 읽지 못했다.","Couldn't load the file groups.")}</p>${refresh?`<button class="btn primary" type="button" id="refreshForUnits">${text('새로고침하고 단위 계산','Refresh and calculate units')}</button>`:''}</section>`;
+      if(!boardError)return fullRun() && run.board_error?`<section class="sect unit-board" data-unit-board="error">${boardProblemHtml(run.board_error,'reloadRunBoard')}</section>`:'';
+      return `<section class="sect unit-board" data-unit-board="error">${boardProblemHtml(boardError,'reloadUnitBoard')}</section>`;
     }
     const t={...b.totals},total=t.units || 0;
     if(!total)return '';
@@ -539,7 +594,7 @@ const AnalysisRun = (() => {
     const explained=unitRows.filter(r=>legendKey(r)==='explained').length;
     const n={...t,explained,saved:t.saved-explained};
     const present=STATE_ORDER.filter(k=>n[k]);
-    const bar=`<div class="unit-bar" role="img" aria-label="${t.saved || 0}/${aiTotal}">${present.map(k=>`<i data-state="${k==='explained'?'saved':k}" style="width:${(n[k]*100/total).toFixed(2)}%"></i>`).join('')}</div>`;
+    const bar=`<div class="unit-bar" role="img" aria-label="${t.saved || 0}/${aiTotal} · ${esc(present.map(k=>text(...UNIT_STATES[k])+' '+n[k]).join(', '))}">${present.map(k=>`<i data-state="${k==='explained'?'saved':k}" style="width:${(n[k]*100/total).toFixed(2)}%" title="${text(...UNIT_STATES[k])} ${n[k]}"></i>`).join('')}</div>`;
     const filters=`<div class="unit-legend" role="group" aria-label="${text('상태 필터','State filter')}"><button type="button" data-unit-filter="all" aria-pressed="${unitFilter==='all'}">${text('전체','All')} ${total}</button>${present.map(k=>`<button type="button" data-unit-filter="${k}" data-state="${k==='explained'?'saved':k}" aria-pressed="${unitFilter===k}"><i aria-hidden="true"></i>${text(...UNIT_STATES[k])} ${n[k]}</button>`).join('')}</div>${t.retired?`<p class="s unit-retired">${text('현재 구조에 없는 이전 단위 '+t.retired+'개의 설명은 이전 기록에서만 볼 수 있다.',t.retired+' explanations of earlier units that the current structure no longer has stay in history only and are not counted above.')}</p>`:''}`;
     const lanes=Object.keys(KINDS).filter(k=>unitRows.some(r=>r.kind===k)).map(kind=>{
       const set=unitRows.map((row,i)=>[row,i]).filter(([row])=>row.kind===kind);
@@ -561,14 +616,16 @@ const AnalysisRun = (() => {
     const scopeHtml=`<details class="unit-calls" data-read-scope><summary>${text('읽기 범위','Reading range')}</summary><p class="s">${text('지도는 로컬에서 계산한다. 이름·묶음·서비스 구성은 AI가 지도 요약만 보고 해석한 것이다. 단위 설명은 그 단위의 코드 줄을 읽고 만든다.','The map is calculated locally. Names, groups and the service structure are AI interpretations of a map summary only. A unit explanation is made from that unit\'s code lines.')}</p>${rulesNote}${unitSummary(b)}</details>`;
     // 이름·설명 수는 자세한 설명이 있는 단위도 센다. 지도 줄(서비스 구성·화면 묶음)은 넣지 않는다.
     const progress=`<span class="unit-count"><span class="chip">${text('이름·설명','Named')} ${(t.named || 0)+explained}</span>${explained?`<span class="chip">${text('자세한 설명','Detailed')} ${explained}</span>`:''}${t.local?`<span class="chip" data-state="local">${text('로컬 확인','Checked locally')} ${t.local}</span>`:''}</span>`;
-    const start=live?`<div class="unit-run" role="status" aria-live="polite"><span class="chip">${text('AI 호출','AI calls')} ${used}/${b.announced?.total ?? calls}</span><button class="btn" id="cancelFullAnalysis" ${busy || run.cancel_requested?'disabled':''}>${text('취소','Cancel')}</button></div>`
+    const start=live?`<div class="unit-run" role="status" aria-live="polite"><span class="chip">${text('AI 호출','AI calls')} ${used}/${b.announced?.total ?? calls}</span><button class="btn" id="cancelFullAnalysis" ${busy || run.cancel_requested?busyAttr(true):''}>${run.cancel_requested?text('취소 중…','Cancelling…'):text('취소','Cancel')}</button></div>`
       : scanning ? `<div class="unit-start"><span class="chips"><span class="chip" role="status">${text('파일 확인 중','Checking files')}</span></span><button class="btn primary" id="startFullAnalysis" disabled>${text('분석하기','Analyze')}</button></div>`
-      : calls>0 && provider && !providerBusy && !usableNow ? `<div class="unit-start"><p role="alert">${esc(message(provider))}</p><button class="btn quiet" id="checkFullAccount">${text('계정 확인','Check account')}</button></div>`
-      : calls>0 ? `<div class="unit-start"><button class="btn primary" id="startFullAnalysis" ${canStart?'':'disabled'}>${text('분석하기 · 호출 '+calls+'회','Analyze · '+calls+' calls')}</button><span class="s">${text('지도 요약이 Claude로 전송','Map summary sent to Claude')}</span></div>`
+      : calls>0 && provider && !providerBusy && !usableNow ? issueHtml(provider,[{id:'checkFullAccount',label:text('계정 확인','Check account')}])
+      : calls>0 ? `<div class="unit-start"><button class="btn primary" id="startFullAnalysis" ${busy?busyAttr(true):canStart?'':'disabled'}>${text('분석하기 · 호출 '+calls+'회','Analyze · '+calls+' calls')}</button>${accountChecking()?checkingHtml():''}${active()&&!live?`<span class="s" role="status">${text('다른 분석이 끝나면 시작할 수 있다.','You can start when the other analysis finishes.')}</span>`:''}<span class="s">${text('지도 요약이 Claude로 전송','Map summary sent to Claude')}</span></div>`
       : active() ? ''  // another run (one task) is still working; 「남은 분석 없음」 would contradict its progress
       : `<p class="chips"><span class="chip ok">${text('남은 분석 없음','Nothing left to analyze')}</span></p>`;
-    const alert=finished?`<p role="alert">${esc(message(run.error || {code:'CANCELLED'}))}</p>`:fullRun() && run.state==='completed' && run.map_gaps?`<p class="s" role="status">${esc(stateLabel())}</p>`:'';
-    return `<section class="sect unit-board" data-unit-board><div class="unit-head-line">${progress}</div>${start}${scopeHtml}${alert}${gapNote}${bar}${filters}<div class="unit-map" role="group" aria-label="${text('단위 구조도','Unit map')}">${lanes}</div><ul class="unit-cards">${shown.map(([row,i])=>unitCard(row,i,multi)).join('')}</ul>${hidden>0?`<button class="btn quiet" type="button" id="unitMore">${text('더 보기','Show more')} (${hidden})</button>`:''}</section>`;
+    // Refusals and failures sit right under 「분석하기」, never inside a collapsed section.
+    const alert=(isFullReady()?blockingHtml():finished?issueHtml(run.error || {code:'CANCELLED'}):'')+(fullRun() && run.state==='completed' && run.map_gaps?`<p class="s" role="status">${esc(stateLabel())}</p>`:'');
+    boardIncluded=true;
+    return `<section class="sect unit-board" data-unit-board><div class="unit-head-line">${progress}</div>${start}${alert}${scopeHtml}${gapNote}${bar}${filters}<div class="unit-map" role="group" aria-label="${text('단위 구조도','Unit map')}">${lanes}</div><ul class="unit-cards">${shown.map(([row,i])=>unitCard(row,i,multi)).join('')}</ul>${hidden>0?`<button class="btn quiet" type="button" id="unitMore">${text('더 보기','Show more')} (${hidden})</button>`:''}</section>`;
   }
   async function readUnit(row) {
     const base={...scope(),repository:row.repo};
@@ -590,6 +647,15 @@ const AnalysisRun = (() => {
     unitReading.delete(key);
     if(token!==epoch)return;
     unitDetails.set(key,group);paint();
+  }
+  // Cancelling asks first (index.html confirmAction): requests already sent to Claude are not given back.
+  async function confirmCancel() {
+    if (!active() || run.cancel_requested) return;
+    const used = run.unit_board ? Object.values(run.unit_board.used || {}).reduce((n,c)=>n+c,0) : Number(run.input_stats?.calls || 0);
+    const go = await confirmAction({title:text('분석을 취소한다.','Cancel this analysis?'),
+      lines:[used>0?text('이미 쓴 Claude 요청 '+used+'번은 되돌릴 수 없다.','The '+used+' Claude requests already used can\'t be undone.'):'',text('저장한 결과는 남는다.','Saved results stay.')],
+      keep:text('계속 분석','Keep analyzing'),go:text('분석 취소','Cancel analysis')});
+    if (go) await execute('analysis_run_cancel');
   }
   function bindBoard() {
     const root=$('insp');
@@ -613,8 +679,11 @@ const AnalysisRun = (() => {
       return execute('analysis_run_start');
     });
     root?.querySelectorAll?.('[data-unit-link]').forEach(button=>button.onclick=()=>{const row=unitRows[Number(button.dataset.unitLink)];if(row){unitFilter='all';void openUnit(row);}});
-    if($('refreshForUnits'))$('refreshForUnits').onclick=()=>$('refresh')?.click();
-    if($('cancelFullAnalysis'))$('cancelFullAnalysis').onclick=()=>execute('analysis_run_cancel');
+    // 「↻ 새로고침」(refreshForUnits) is a data-refresh button: index.html starts the one shared refresh and shows its busy state.
+    if($('reloadUnitBoard'))$('reloadUnitBoard').onclick=()=>{boardError=null;boardScope='';void loadBoard(epoch);};
+    if($('reloadRunBoard'))$('reloadRunBoard').onclick=()=>{void check();};
+    if($('viewBlockedProposal'))$('viewBlockedProposal').onclick=()=>{S.agentPrompt=null;S.showProposal=true;S.view='sys';render();};
+    if($('cancelFullAnalysis'))$('cancelFullAnalysis').onclick=confirmCancel;
     if($('checkFullAccount'))$('checkFullAccount').onclick=()=>{void providers();};
     void readOpenedUnit();
   }
@@ -631,7 +700,7 @@ const AnalysisRun = (() => {
     const stats=run?.input_stats;
     const names={resources:text('서버 경로 묶음 설명','Server route group explanations'),overview:text('첫 개요','Initial overview'),full:text('분석하기','Analyze'),steps:text('동작 과정','Action steps'),jobs:text('프로그램이 하는 일','Program jobs'),briefing:text('변경 설명','Change explanation')};
     const taskName = typeof task === 'string' ? ({refresh:text('새로고침 중','Refreshing'),wait_refresh:text('새로고침이 끝나기를 기다리는 중','Waiting for the refresh to finish')})[task] || task : batchRun && task?.target ? [task.repository,task.target].filter(Boolean).join(' · ') : task ? [task.repository, text(task.task==='overview'?'첫 개요':PLAN_NAMES[task.task] || task.task, ({overview:'Initial overview',analysis:'Detailed map',system:'Architecture',groups:'Screen groups',jobs:'Program jobs',steps:'Action steps',briefing:'Change explanation'})[task.task] || task.task)].filter(Boolean).join(' · ') : '';
-    const retryWarning=sameScope() && run.state==='failed' && errorCode(run.error)==='interrupted' && run.input_stats?.calls>0;
+    const retryWarning=retryWarned();
     const issue=error || (!retryWarning && run?.error);
     const resources=localResourceCount();
     const batch=intent().task==='resources';
@@ -647,32 +716,27 @@ const AnalysisRun = (() => {
     const shown=named(choice.targets,scope().repository);
     const targets=choice.targets.map(t=>targetChip(t,shown));
     const scoped=S.analysisChoice?.task==='scope_overview';
-    const fullReady=choice.task==='full' || choice.task==='overview' && !scoped && !!liveBoard()?.repositories;  // the board owns the one main action; this panel keeps only account problems, errors and redelivery warnings
+    const fullReady=isFullReady();
     const startLabel=batch?text('서버 경로 묶음 설명 생성','Explain groups of server routes'):scoped?text('이 서버 경로 설명 생성','Explain this server route'):choice.task==='overview' ? text('첫 개요 만들기','Create initial overview')
       : text(names[choice.task]+' 분석 시작','Analyze '+names[choice.task]);
-    if(fullReady){
-      // The board shows an account problem in place of its start; without a start it stays here.
-      const boardStart=(liveBoard()?.calls?.total ?? 0)>0 && (liveBoard()?.totals?.units ?? 0)>0;
-      const parts=[boardStart?'':providerBusy?`<p role="status">${text('계정 확인 중…','Checking the account…')}</p>`:provider && !usable()?`<p role="alert">${esc(message(provider))}</p><button class="btn quiet" id="checkAppAnalysis">${text('계정 확인','Check account')}</button>`:'',
-        retryWarning?`<p role="alert" id="retryDeliveryWarning">${text('분석이 멈췄다. 다시 시작하면 같은 코드가 Claude로 한 번 더 갈 수 있다.','Analysis was interrupted. Claude may already have received the last request; retrying may send it again.')}</p>`:'',
-        issue?`<p role="alert">${esc(message(issue))}</p>`:'',
-        retryWarning && sameScope() && ['failed','cancelled'].includes(run?.state)?`<button class="btn" id="retryAppAnalysis" aria-describedby="retryDeliveryWarning" ${canStart?'':'disabled'}>${text('현재 코드로 다시 시도','Retry with current code')}</button>`:''].join('');
-      return parts?`<section class="sect" aria-label="${text('자동 분석 (베타)','Automatic analysis (beta)')}">${parts}</section>`:'';
-    }
-    return `<section class="sect" aria-label="${text('자동 분석 (베타)','Automatic analysis (beta)')}">
+    // The board (blockingHtml) shows account problems, refusals, failures and the redelivery warning; nothing stays here.
+    if(fullReady)return '';
+    // Failures and account problems first, at the top of this section (the section opens for single tasks).
+    const notices=[provider && !providerBusy && !usable() ? issueHtml(provider) : '',
+      retryWarning?`<div id="retryDeliveryWarning">${noticeHtml({title:text('분석이 멈췄다.','Analysis was interrupted.'),line:text('다시 시작하면 같은 코드가 Claude로 한 번 더 갈 수 있다.','Claude may already have received the last request. Retrying may send it again.')})}</div>`:'',
+      issue ? issueHtml(issue) : ''].join('');
+    return `<section class="sect" aria-label="${text('자동 분석 (베타)','Automatic analysis (beta)')}">${notices}
       ${includeOverview?overviewHtml():''}
       <p class="auto-line"><strong title="${esc(identity || '')}">Claude Code</strong>${account?.subscription_type ? ' · '+esc(account.subscription_type) : identity ? '' : ' · '+text('계정 미확인','Account not verified')}</p>
       <p class="chips"><span class="chip">${esc(shown ? connectionDisplayName(shown) : text('연결한 저장소 전체','All connected repositories'))}</span><span class="chip">${esc(S.branch)}</span>${targets.map(target=>`<span class="chip">${target}</span>`).join('')}<span class="chip">${text('코드가 Claude로 전송 · 구독 한도 적용','Code sent to Claude · subscription limit')}</span></p>
-      ${providerBusy ? `<p role="status">${text('Claude Code 계정 확인 중…','Checking the Claude Code account…')}</p>` : provider && !usable() ? `<p role="alert">${esc(message(provider))}</p>` : ''}
+      ${providerBusy ? `<p>${checkingHtml()}</p>` : ''}
       ${run ? `${!sameScope() || (runAccount && runAccount!==identity) ? `<p class="chips"><span class="chip">${text('마지막 실행','Last run')}: ${esc(names[run.intent?.task || 'all'])}</span><span class="chip">${esc(runScope)}</span>${(run.intent?.targets || []).map(t=>`<span class="chip">${targetChip(t,runRepository)}</span>`).join('')}${runAccount && runAccount!==identity ? `<span class="chip warn">${esc(runAccount)}</span>` : ''}${!sameScope() ? `<span class="chip warn">${text('현재 선택과 다름','Differs from selection')}</span>` : ''}</p>` : ''}<div role="status" aria-live="polite"><strong>${esc(stateLabel())}</strong> · ${esc(progress)}${run.announced && run.intent?.task!=='full'?' · '+text('AI 호출','AI calls')+' '+(stats?.calls || 0)+'/'+run.announced.total:''}${batchRun && cached?' · '+text('재사용 '+cached+'개',cached+' reused'):''}${taskName ? '<div>'+esc(taskName)+'</div>' : ''}</div><progress max="${Math.max(total, 1)}" value="${done}" aria-label="${text('분석 진행률','Analysis progress')}"></progress>${run.blocked?.length ? `<p class="s">${text('먼저 확인할 분석','Analysis requiring attention')}: ${run.blocked.length}</p>` : ''}` : ''}
       ${stats ? `<details><summary>${text('AI 사용량','AI usage')}</summary><p class="s">${text('입력 호출','Input calls')}: ${stats.calls} · ${text('전송한 입력 바이트','Encoded input bytes')}: ${stats.bytes}</p></details>` : ''}
-      ${retryWarning?`<p role="alert" id="retryDeliveryWarning">${text('분석이 멈췄다. 다시 시작하면 같은 코드가 Claude로 한 번 더 갈 수 있다.','Analysis was interrupted. Claude may already have received the last request. Retrying may send it again.')}</p>`:''}
-      ${issue ? `<p role="alert">${esc(message(issue))}</p>` : ''}
       ${!active() && !fullReady && choice.task==='overview' ? `<p class="s" id="overviewLimits">${scoped?text("고른 위치에서 파일 최대 4개 · AI 1회","Selected location: up to 4 files \u00b7 1 AI call"):text("저장소마다 파일 최대 4개 · AI 1회","Per repository: up to 4 files \u00b7 1 AI call")}</p>` : ''}
       ${batch && !active()?`<p class="s" id="resourceLimits">${text('서버 경로 묶음 '+choice.max_calls+'개 · AI 최대 '+choice.max_calls+'회','Server route groups: '+choice.max_calls+' · Up to '+choice.max_calls+' AI calls')}</p>`:''}
-      <div class="ctl">${active() ? `<button class="btn" id="cancelAppAnalysis" ${busy || run.cancel_requested ? 'disabled' : ''}>${text('분석 취소','Cancel analysis')}</button>` : sameScope() && ['failed','cancelled'].includes(run?.state) ? `<button class="btn primary" id="retryAppAnalysis" ${retryWarning?'aria-describedby="retryDeliveryWarning"':''} ${canStart ? '' : 'disabled'}>${text('현재 코드로 다시 시도','Retry with current code')}</button>` : `${fullReady?'':`<button class="btn primary" id="startAppAnalysis" ${batch?'aria-describedby="resourceLimits"':choice.task==='overview' ? 'aria-describedby="overviewLimits"' : ''} ${canStart ? '' : 'disabled'}>${esc(startLabel)}</button>`}`}
+      <div class="ctl">${active() ? `<button class="btn" id="cancelAppAnalysis" ${busy || run.cancel_requested ? busyAttr(true) : ''}>${run.cancel_requested?text('취소 중…','Cancelling…'):text('분석 취소','Cancel analysis')}</button>` : sameScope() && ['failed','cancelled'].includes(run?.state) ? `<button class="btn primary" id="retryAppAnalysis" ${retryWarning?'aria-describedby="retryDeliveryWarning"':''} ${busy ? busyAttr(true) : canStart ? '' : 'disabled'}>${text('현재 코드로 다시 시도','Retry with current code')}</button>` : `${fullReady?'':`<button class="btn primary" id="startAppAnalysis" ${batch?'aria-describedby="resourceLimits"':choice.task==='overview' ? 'aria-describedby="overviewLimits"' : ''} ${busy ? busyAttr(true) : canStart ? '' : 'disabled'}>${esc(startLabel)}</button>`}`}
       ${!batchRun && sameScope() && done > 0 && !['overview','full'].includes(run.intent?.task) ? `<button class="btn quiet" id="viewAppAnalysis">${text('저장된 결과 보기','View saved results')}</button>` : ''}
-      ${usable()?'':`<button class="btn quiet" id="checkAppAnalysis" ${busy || providerBusy ? 'disabled' : ''}>${text('계정 확인','Check account')}</button>`}</div>
+      ${usable()?'':`<button class="btn quiet" id="checkAppAnalysis" ${providerBusy ? busyAttr(true) : busy ? 'disabled' : ''}>${text('계정 확인','Check account')}</button>`}</div>
       </section>`;
   }
   function bind() {
@@ -712,7 +776,7 @@ const AnalysisRun = (() => {
     });
     if ($('startAppAnalysis')) $('startAppAnalysis').onclick = () => execute('analysis_run_start');
     if ($('retryAppAnalysis')) $('retryAppAnalysis').onclick = () => execute('analysis_run_retry');
-    if ($('cancelAppAnalysis')) $('cancelAppAnalysis').onclick = () => execute('analysis_run_cancel');
+    if ($('cancelAppAnalysis')) $('cancelAppAnalysis').onclick = confirmCancel;
     if ($('checkAppAnalysis')) $('checkAppAnalysis').onclick = () => { void providers(); void check(); };
     if ($('viewAppAnalysis')) $('viewAppAnalysis').onclick = async () => {
       const token = epoch;
@@ -727,6 +791,8 @@ const AnalysisRun = (() => {
   function open() { syncScope(); if (!provider && !providerBusy) void providers(); void check(); }
   window.addEventListener('focus', () => { syncScope(); void check(); });
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) { syncScope(); void check(); } });
-  return {syncScope, open, startRun, startBriefing, html, overviewHtml, boardHtml, savedScopeHtml, bind, bindMapResults, stateLabel, shortState, check, checkAccount:()=>{void providers();void check();}};
+  // Board notices for a panel whose board did not draw (no board yet): shown above everything else.
+  const blockingOutsideBoard = () => !boardIncluded && isFullReady() ? blockingHtml() : '';
+  return {syncScope, open, startRun, startBriefing, html, overviewHtml, boardHtml, blockingOutsideBoard, running:active, summaryLabel:()=>run?.state==='failed'?'':stateLabel(), savedScopeHtml, bind, bindMapResults, stateLabel, shortState, check, checkAccount:()=>{void providers();void check();}};
 })();
 AnalysisRun.syncScope();

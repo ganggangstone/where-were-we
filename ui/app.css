@@ -78,7 +78,7 @@ header .seg button { padding-inline:var(--space-3) }
 .skeleton > i.short { max-width:var(--size-column) }
 .skeleton.map { grid-template-columns:repeat(auto-fill, var(--size-column)) }
 .skeleton.map > i { height:calc(var(--size-badge) * 4); border-radius:var(--radius-card) }
-@media (prefers-reduced-motion: reduce) { .spin, .btn[aria-busy="true"]::before, .skeleton > i { animation:none } }
+@media (prefers-reduced-motion: reduce) { .spin, .btn[aria-busy="true"]::before, .skeleton > i, .unit-cell[data-state="working"], .unit-bar > i[data-state="working"] { animation:none } }
 /* 확인 창: 제목 한 줄, 결과 줄, 「계속」(주 단추)과 「버리기·취소」(보조) */
 #confirm-dialog { width:var(--size-inspector) }
 #confirm-dialog h2 { font:var(--font-heading) }
@@ -382,7 +382,8 @@ h3 > .chip { margin-left:var(--space-2) }
 .unit-board :is([data-state]:not(.unit-card), .unit-card[data-state] .unit-head) { color:var(--color-text-secondary) }
 .unit-board :is([data-state="saved"]:not(.unit-card), .unit-card[data-state="saved"] .unit-head) { color:var(--color-ok) }
 .unit-board :is([data-state="named"]:not(.unit-card), .unit-card[data-state="named"] .unit-head) { color:var(--color-ok) }
-.unit-board :is([data-state="working"]:not(.unit-card), .unit-card[data-state="working"] .unit-head) { color:var(--color-accent) }
+/* 진행 중은 파랑(누를 수 있는 것의 색)이 아니라 본문색과 회전·깜빡임으로 보인다. */
+.unit-board :is([data-state="working"]:not(.unit-card), .unit-card[data-state="working"] .unit-head) { color:var(--color-text) }
 .unit-board :is([data-state="failed"]:not(.unit-card), .unit-card[data-state="failed"] .unit-head) { color:var(--color-warn) }
 .unit-board :is([data-state="stale"]:not(.unit-card), .unit-card[data-state="stale"] .unit-head) { color:var(--color-ai) }
 .unit-card strong { color:var(--color-text) }
@@ -392,7 +393,10 @@ h3 > .chip { margin-left:var(--space-2) }
 .unit-bar { display:flex; height:var(--size-bar); overflow:hidden; border-radius:var(--radius-bar); background:var(--color-bg-control); margin:var(--space-3) var(--space-0) }
 .unit-bar > i { display:block; height:100%; background:currentColor }
 .unit-bar > i[data-state="pending"] { background:transparent }
-.unit-bar > i[data-state="named"], .unit-cell[data-state="named"] { opacity:var(--opacity-dim) }
+.unit-bar > i[data-state="named"] { opacity:var(--opacity-dim) }
+.unit-bar > i[data-state="working"] { animation:pulse var(--motion-pulse) ease-in-out infinite }
+/* 칸 모양으로도 상태를 구분한다: 이름·설명은 테두리만, 대기는 점선, 진행은 깜빡임. */
+.unit-cell[data-state="named"] { background:transparent; border-color:currentColor }
 .unit-legend { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-3) var(--space-0) }
 .unit-legend button { display:inline-flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-3); border:var(--border-hairline); border-radius:var(--radius-pill); font:var(--font-secondary); color:var(--color-text-secondary) }
 .unit-board .unit-legend button[aria-pressed="true"] { background:var(--color-bg-control); font-weight:var(--weight-strong) }
@@ -403,14 +407,14 @@ h3 > .chip { margin-left:var(--space-2) }
 .unit-kind small { flex-basis:100%; font:var(--font-secondary) }
 .unit-cells { display:flex; flex:1 1 var(--size-column); min-width:var(--space-0); flex-wrap:wrap; gap:var(--space-1) }
 .unit-cell { width:var(--space-5); height:var(--space-5); border:var(--border-hairline); border-radius:var(--radius-bar); background:currentColor }
-.unit-cell[data-state="pending"] { background:transparent }
-.unit-cell[data-state="working"] { outline:var(--outline-focus); outline-offset:var(--size-hairline) }
+.unit-cell[data-state="pending"] { background:transparent; border-style:dashed; border-color:var(--color-text-secondary) }
+.unit-cell[data-state="working"] { animation:pulse var(--motion-pulse) ease-in-out infinite }
 .unit-scope > summary { font:var(--font-secondary); color:var(--color-text-secondary) }
 .unit-excluded { list-style:none; padding:var(--space-0); display:grid; gap:var(--space-2) }
 .unit-excluded li { display:flex; justify-content:space-between; font:var(--font-secondary); color:var(--color-text-secondary) }
 .unit-cards { list-style:none; display:grid; gap:var(--space-2); margin:var(--space-4) var(--space-0); padding:var(--space-0) }
 .unit-card { border:var(--border-hairline); border-radius:var(--radius-step); background:var(--color-bg-card); overflow:hidden }
-.unit-card[data-state="working"] { border-color:var(--color-accent) }
+
 .unit-card > :not(.unit-head) { margin-left:var(--space-4); margin-right:var(--space-4) }
 .unit-card > :not(.unit-head):last-child { margin-bottom:var(--space-4) }
 .unit-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); width:100%; padding:var(--space-3) var(--space-4); text-align:left }
@@ -418,9 +422,21 @@ h3 > .chip { margin-left:var(--space-2) }
 .unit-head .chips { flex:1 1 auto }
 .unit-dot { flex:none; width:var(--size-dot); height:var(--size-dot); border-radius:var(--radius-pill); background:currentColor }
 .unit-card[data-state="pending"] .unit-dot { background:transparent; border:var(--border-hairline) }
-.unit-state { margin-left:auto; font:var(--font-secondary); color:currentColor }
+/* 카드 오른쪽 상태는 글자가 있는 칩이다. 색만으로 구분하지 않는다: 자세한 설명은 채움, 이름·설명은 테두리만, 대기는 점선, 실패는 주황 채움. */
+.unit-state.chip { display:inline-flex; align-items:center; gap:var(--space-1); margin-left:auto; border:var(--border-hairline); border-color:transparent }
+.unit-state.chip[data-tone="explained"], .unit-state.chip[data-tone="saved"] { color:var(--color-ok); background:var(--color-ok-tint) }
+.unit-state.chip[data-tone="named"] { color:var(--color-ok); background:transparent; border-color:currentColor }
+.unit-state.chip[data-tone="pending"] { background:transparent; border-style:dashed; border-color:var(--color-text-secondary) }
+.unit-state.chip[data-tone="working"] { color:var(--color-text) }
+.unit-state.chip[data-tone="failed"] { color:var(--color-warn); background:var(--color-warn-tint) }
+.unit-state.chip[data-tone="stale"] { color:var(--color-ai); background:transparent; border:var(--border-ai) }
 .unit-cell[data-linked] { outline:var(--outline-focus); outline-offset:var(--size-hairline); border-color:var(--color-accent) }
 .unit-links { display:grid; gap:var(--space-2); margin-top:var(--space-3) }
 .unit-links button.chip { cursor:pointer }
 .unit-files { list-style:none; padding:var(--space-0); display:grid; gap:var(--space-1); font:var(--font-secondary) }
 .unit-ask { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3) }
+
+/* 칸 검증: 칸 아래 한 줄과 주황 테두리. 저장을 부르기 전에 무엇을 적을지 알린다. */
+.field-error { display:block; margin-top:var(--space-1); color:var(--color-warn); font:var(--font-secondary) }
+.field-error[hidden] { display:none }
+input.invalid { border-color:var(--color-warn) }

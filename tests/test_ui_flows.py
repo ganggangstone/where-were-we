@@ -106,7 +106,7 @@ ANALYZED=r"""
  const saved=(r,lang,over={})=>({version:'v1',commit:r.commits.dev,language:lang,stale:false,configuration:'c',...over});
  const analyzeAll=(lang=S.lang,over={},only=null,parts=['analysis','system'])=>{window.mutateBundle=b=>{for(const r of b.project.repositories){if(only&&!only.includes(r.id))continue;r.results={dev:Object.fromEntries(parts.map(k=>[k,saved(r,lang,over)])),main:{}};}};};
  const reads=()=>window.calls.filter(c=>c.command==='read_project').length;
- const analysisRail=()=>$('guide').querySelector('.guide-rail li:nth-child(4) .dot.ok');
+ const analysisRail=()=>$('guide').querySelector('.guide-rail li:nth-child(4) .chip.ok');
  const awaitRequest=()=>{G.copied=true;G.await={lang:S.lang,base:S.project,project:S.project,branch:S.branch};};
  const finishReading=async()=>{await guideReadSaved(true);for(let i=0;i<50 && G.reading;i++)await wait();await wait(20);};
  const openAnalysisStep=async()=>{await loadProject('First');$('guideOpen').click();G.step=3;renderGuide();};
@@ -224,13 +224,13 @@ class Guide(unittest.TestCase):
  const paths=[...d.querySelectorAll('[data-field="path"]')];assert(paths.length===2,'Two code rows');paths[0].value='/fictional/web';paths[1].value='/fictional/api';
  window.failSave=true;$('saveProject').click();await wait(60);
  assert(d.open && $('projectError').textContent && !S.project,'A failed save stays open with its error');
- d.close();await wait();assert(!$('guide').querySelector('.guide-rail li:nth-child(3) .dot'),'Failed save is not marked done');
+ d.close();await wait();assert(!$('guide').querySelector('.guide-rail li:nth-child(3) .chip'),'Failed save is not marked done');
  window.failSave=false;$('guideCreate').click();$('projectName').value='Lumen';$('addRepository').click();
  [...d.querySelectorAll('[data-field="path"]')].forEach((input,i)=>input.value=['/fictional/web','/fictional/api'][i]);
  $('saveProject').click();for(let i=0;i<50 && S.project!=='Lumen';i++)await wait();await wait();
  const saved=window.calls.filter(c=>c.command==='save_project');assert(JSON.parse(saved.at(-1).args.configuration).repositories.length===2,'One project holds both code folders');
  assert(!d.open && $('guideProjectState').textContent.includes('Lumen'),'Saved project is reported');
- assert($('guide').querySelector('.guide-rail li:nth-child(3) .dot.ok'),'Rail marks the saved project');
+ assert($('guide').querySelector('.guide-rail li:nth-child(3) .chip.ok'),'Rail marks the saved project');
  assert(!window.calls.some(c=>c.command==='refresh'),'Local folders are not collected without an explicit refresh');
 """,query='&empty=1')
 
@@ -239,7 +239,7 @@ class Guide(unittest.TestCase):
  $('guideNext').click();
  $('guideCopySetup').click();await wait();assert(window.copied==='Fictional setup '+S.lang,'Setup instructions follow the app language');
  assert($('guideCopyState').textContent,'Copy is acknowledged');
- assert(!$('guide').querySelector('.guide-rail li:nth-child(2) .dot'),'Copying does not verify the agent');
+ assert(!$('guide').querySelector('.guide-rail li:nth-child(2) .chip'),'Copying does not verify the agent');
  $('guideDiagnose').click();await wait(60);
  assert($('guideConnection').textContent.includes(connectionMessage('not_verified')),'A fresh diagnostic is not verified');
  assert($('guideLater').className.includes('plain'),'Next is not highlighted before verification');
@@ -252,7 +252,7 @@ class Guide(unittest.TestCase):
  $('guideCopySetup').click();await wait();assert(window.copied==='Fictional setup '+other,'Copy again uses the new language');
  window.liveConnection={state:'verified'};$('guide-checkCurrentConnection').click();await wait(60);
  assert($('guideConnection').textContent.includes(connectionMessage('verified')),'Live confirmation is shown');
- assert($('guide').querySelector('.guide-rail li:nth-child(2) .dot.ok') && $('guideLater').className.includes('primary'),'Only the live state marks the agent');
+ assert($('guide').querySelector('.guide-rail li:nth-child(2) .chip.ok') && $('guideLater').className.includes('primary'),'Only the live state marks the agent');
  assert(!$('guideConnection').querySelector('[id$="backToMap"]'),'Inspector-only controls stay out of the guide');
 """,query='&empty=1')
 
@@ -1613,9 +1613,76 @@ class Flows(unittest.TestCase):
  setStatus('boom',true);
  let release;window.holdAnalysis=new Promise(r=>release=r);
  const pending=requestAgentAction('analysis_request',{repository:'web'});await wait();
- assert($('status').textContent===tr('분석 요청을 준비하는 중…') && !$('status').classList.contains('error'),'Progress is not shown in the error colour: '+$('status').textContent+' '+$('status').className);
+ assert($('analyzeMap').getAttribute('aria-busy')==='true' && $('status').textContent==='boom','Preparing shows on the pressed button, not in the status line: '+$('status').textContent);
  document.querySelector('#branch [data-b=main]').click();release();await pending;await wait();
- assert(!$('status').textContent,'Progress for an abandoned scope is cleared: '+$('status').textContent);
+ assert(!$('analyzeMap').getAttribute('aria-busy'),'Busy for an abandoned scope is cleared');
+''')
+
+    def test_windows_with_changed_input_ask_before_closing_and_empty_addresses_are_not_saved(self):
+        self.check(r'''
+ if($('guide').open)closeGuide('skipped');
+ // Project editor: unchanged closes at once; a changed field asks; Keep editing keeps it; Discard and close closes.
+ editProject(false);const d=$('project-dialog');d.showModal?.();
+ $('cancelProject').click();await wait();assert(!d.open && !$('confirm-dialog').open,'An unchanged editor closes without asking');
+ editProject(false);d.querySelector('[data-field="name"]').value='Renamed';
+ d.dispatchEvent(new Event('cancel',{cancelable:true}));await wait();
+ assert(d.open && $('confirm-dialog').open && document.activeElement===$('confirmKeep'),'Esc with changed input asks first, Keep editing focused');
+ $('confirmKeep').click();await wait();assert(d.open && !$('confirm-dialog').open,'Keep editing keeps the editor');
+ $('cancelProject').click();await wait();$('confirmGo').click();await wait();assert(!d.open,'Discard and close closes the editor');
+ // An empty address on a new row is caught here, before any save call.
+ editProject(true);const before=window.calls.filter(c=>c.command==='save_project').length;
+ $('saveProject').click();await wait();
+ const path=d.querySelector('[data-field="path"]'),hint=d.querySelector('.field-error');
+ assert(window.calls.filter(c=>c.command==='save_project').length===before,'An empty address does not call save_project');
+ assert(!hint.hidden && hint.textContent===tr('GitHub 주소나 저장소 폴더 위치를 적는다.') && path.classList.contains('invalid') && document.activeElement===path,'The empty field says what to enter and gets focus');
+ assert($('projectName').placeholder===tr('비우면 첫 저장소 이름을 쓴다'),'The name field says an empty name uses the first repository');
+ path.value='/fictional/new';path.dispatchEvent(new Event('input',{bubbles:true}));assert(hint.hidden && !path.classList.contains('invalid'),'Typing clears the hint');
+ d.close();
+ // Settings: a changed choice asks before closing; the missing time is said under the field.
+ renderSettings();const st=$('settings-dialog');st.showModal();
+ const time=st.querySelector('input[name=since][value=time]');time.checked=true;time.onchange();
+ $('saveSt').click();await wait();
+ assert(!$('sinceTimeError').hidden && $('sinceTimeError').textContent===tr('비교할 날짜와 시각을 고른다.') && !$('settingsError').textContent,'The missing time is said under its field');
+ $('closeSettings').click();await wait();assert(st.open && $('confirm-dialog').open,'A changed setting asks before closing');
+ $('confirmGo').click();await wait();assert(!st.open,'Discard and close closes settings');
+''')
+
+    def test_ai_connection_opens_at_once_and_a_failed_message_can_be_made_again(self):
+        self.check(r'''
+ if($('guide').open)closeGuide('skipped');
+ let release;window.holdSetup=new Promise(r=>release=r);
+ const opening=$('agent').onclick();await wait();
+ assert($('insp').querySelector('.skeleton') && $('cpAgent').getAttribute('aria-busy')==='true' && $('insp').textContent.includes(tr('이 글을 작업하던 AI 채팅에 붙여 넣으면 AI가 앱에 연결한다.')),'The panel opens at once with a placeholder');
+ release();await opening;await wait();
+ assert(!$('insp').querySelector('.skeleton') && !$('cpAgent').getAttribute('aria-busy'),'The message replaces the placeholder');
+ window.holdSetup=Promise.reject(Error('fictional setup failure'));window.holdSetup.catch(()=>{});
+ await $('agent').onclick();await wait();
+ const notice=$('insp').querySelector('.notice.fail');
+ assert(notice && notice.textContent.includes(tr('AI에 보낼 글을 만들지 못했다.')) && $('retryAgentPrompt') && $('openConnectionDiagnostic'),'A failure says so with Try again and diagnostics');
+ window.holdSetup=null;$('retryAgentPrompt').click();await wait(60);
+ assert(!$('insp').querySelector('.notice.fail') && $('cpAgent'),'Try again makes the message');
+''')
+
+    def test_update_dialog_names_the_restart_and_a_failed_check_is_not_no_update(self):
+        self.check(r'''
+ U.latest={version:'9.9.9',newer:true,notes:'',url:'https://github.com/ganggangstone/where-were-we/releases/tag/v9.9.9'};U.checked=true;U.failed=false;renderUpdates();
+ assert($('installUpdate').textContent===tr('앱을 닫고 업데이트') && $('menuButton').textContent===tr('메뉴')+' · '+tr('새 버전'),'The update button says the app closes; the menu says New version in words');
+ U.failed=true;renderUpdates();
+ const fail=$('release-dialog').querySelector('.notice.fail');
+ assert(fail && fail.textContent.includes(tr('새 버전을 확인하지 못했다.')) && fail.compareDocumentPosition($('installUpdate'))&Node.DOCUMENT_POSITION_FOLLOWING,'A failed check is a failure notice above the buttons');
+ U.busy=true;renderUpdates();assert($('checkRelease').getAttribute('aria-busy')==='true','Checking shows on its button');
+ U.busy=false;U.failed=false;U.latest=null;renderUpdates();
+''')
+
+    def test_a_failed_chat_request_from_the_panel_stays_in_the_panel(self):
+        self.check(r'''
+ if($('guide').open)closeGuide('skipped');
+ openAnalysisPanel();await wait();
+ window.holdPlan=Promise.reject(Error('fictional plan failure'));window.holdPlan.catch(()=>{});
+ await requestAgentAction('analysis_plan',{});await wait();window.holdPlan=null;
+ const notice=$('insp').querySelector('.notice.fail');
+ assert(notice && $('retryAgentAction') && !$('notices').querySelector('.notice') && S.agentPurpose==='analysis','The failure and Try again stay at the top of the panel');
+ assert($('insp').querySelector('h2').nextElementSibling===notice,'The notice is right under the panel title');
 ''')
 
     def test_finishing_a_refresh_keeps_a_newer_code_selection(self):
@@ -1811,13 +1878,11 @@ class AutoRead(unittest.TestCase):
     def test_returning_to_the_app_reads_the_copied_request_without_clicking(self):
         self.check(r"""
  await copied();const n=reads();done();
- assert(!$('automaticAnalysis').open && !$('startAppAnalysis'),'The map starts only from the board, not the collapsed option');
- $('toggleAutomaticAnalysis').click();renderAgentPrompt();
- assert($('automaticAnalysis').open,'A status repaint preserves the open automatic panel');
- $('toggleAutomaticAnalysis').click();
+ // Account problems and refusals of the board's analysis sit at the top of the panel (F18), so no collapsed 「자동 분석」 holds them.
+ assert(!$('automaticAnalysis') && !$('startAppAnalysis'),'The map starts only from the board; nothing waits in a collapsed option');
  const refresh=$('checkAnalysisResults');
  assert(refresh.getClientRects().length && refresh.classList.contains('primary') && refresh.textContent===tr('저장된 결과 새로고침'),'After copying the visible next action refreshes saved results');
- assert($('automaticAnalysis').compareDocumentPosition($('cpAgent')) & Node.DOCUMENT_POSITION_FOLLOWING,'The copy-to-chat path sits below automatic analysis');
+ assert($('insp').querySelector('h2').compareDocumentPosition($('cpAgent')) & Node.DOCUMENT_POSITION_FOLLOWING,'The copy-to-chat path sits below the panel top');
  await back();
  assert(S.analysisRequest.state==='saved' && reads()===n+1,'Focus read the saved result: '+S.analysisRequest.state);
  assert(pane().includes(tr('결과 저장됨')) && $('viewAnalysisResults'),'The panel shows the saved state and the result button');
@@ -2056,7 +2121,7 @@ class UxWriting(unittest.TestCase):
  assert($('guideCopyState').textContent===tr('복사하지 못했다. 안내를 열면 직접 복사할 수 있다.') && $('guide').querySelector('pre.prompt'),'Manual copy is offered with the instructions');
  navigator.clipboard.writeText=clip;G.setup=null;window.holdSetup=Promise.reject(Error('no prompt'));window.holdSetup.catch(()=>{});
  $('guideCopySetup').click();await wait(60);
- assert($('guideCopyState').textContent===tr('안내를 만들지 못했다. 다시 연결해야 한다.') && !$('guide').querySelector('pre.prompt'),'No manual copy without instructions');
+ assert(!$('guideCopyState').textContent && $('guide').querySelector('.notice.fail').textContent.includes(tr('AI에 보낼 글을 만들지 못했다.')) && $('guide').querySelector('.notice.fail details').textContent.includes('no prompt') && !$('guide').querySelector('details:not(.error-detail) pre.prompt'),'No manual copy without instructions; the failure says what to press again');
 ''',query='&empty=1')
 
     def test_search_explains_why_it_is_unavailable_without_a_map(self):
@@ -2081,7 +2146,8 @@ class UxWriting(unittest.TestCase):
  assert(githubErrorText('GITHUB_ACCESS|github.com|me|unknown_code|web').indexOf(tr('GitHub 로그인과 인터넷 연결을 확인한다.'))<0,'Unknown failures do not blame login');
  editProject(false);window.failSave=true;$('saveProject').click();await wait(60);
  const box=$('project-dialog');
- assert(box.querySelector('#projectError').innerText.startsWith(tr('연결을 저장하지 못했다. 저장소 주소와 인터넷 연결 확인 필요.')) && [...box.querySelectorAll('details')].some(d=>d.textContent.includes('fictional save failure')),'Save failure keeps its original text in details');
+ assert(box.querySelector('#projectError').innerText.startsWith(tr('연결을 저장하지 못했다.')) && !box.querySelector('#projectError .notice-body').textContent.includes(tr('인터넷')) && [...box.querySelectorAll('details')].some(d=>d.textContent.includes('fictional save failure')),'Save failure keeps its original text in details and does not guess the internet');
+ assert(box.querySelector('#projectError').compareDocumentPosition($('saveProject'))&Node.DOCUMENT_POSITION_FOLLOWING,'The failure sits under the title, above the buttons');
  assert(box.querySelector('#projectError details'),'Error details stay inside the alert');
  box.close();window.failSave=false;
  window.githubFail='GITHUB_ACCESS|github.com|me|login|web';window.loginsFail='fictional login listing failure';
@@ -2104,8 +2170,8 @@ class UxWriting(unittest.TestCase):
  assert(cause('Wait for collection or AI work to finish before updating')===tr('새로고침이나 분석이 끝나면 업데이트할 수 있다.'),'Busy precondition');
  assert(cause('Homebrew does not have the requested stable version yet')===tr('Homebrew에 새 버전이 올라오면 업데이트할 수 있다.'),'Version not ready');
  U.job={stage:'failed',version:'9.9.9',error:'Could not restore app: busy. Preserved files: /private/tmp/recovery-1'};renderUpdates();
- const update=$('updateStatus');
- assert(!update.textContent.includes('/private/tmp/recovery-1') && update.textContent && update.textContent!==tr('새 버전을 설치했다.'),'Recovery failure is explained without claiming success');
+ const update=$('release-dialog').querySelector('.notice.fail .notice-body');
+ assert(update && !update.textContent.includes('/private/tmp/recovery-1') && update.textContent && update.textContent!==tr('새 버전을 설치했다.') && !$('updateStatus').textContent,'Recovery failure is explained at the top without claiming success');
  assert([...$('release-dialog').querySelectorAll('details')].some(d=>d.textContent.includes('/private/tmp/recovery-1')),'The recovery location stays available');
  assert(!$('release-dialog').textContent.includes(tr('업데이트를 마쳤다. AI 연결 다시 확인 필요.')),'Reconnect guidance waits for a completed update');
  U.job={stage:'completed',version:'9.9.9',error:null};renderUpdates();

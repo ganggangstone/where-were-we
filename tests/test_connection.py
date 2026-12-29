@@ -189,8 +189,8 @@ Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{windo
  await checkCurrentConnection();assert($('liveConnectionState').textContent.includes('이전 연결'),'Old live server is distinct');
  assert($('registeredConnectionState').textContent===tr('설정에 다른 서버가 들어 있다.'),'Actual registration is separate');
  live={state:'verified',registration:{state:'matches_app'}};await checkCurrentConnection();assert($('liveConnectionState').textContent===tr('작업하던 AI가 앱에 연결됐다.'),'Live MCP confirmation becomes verified');
- live={state:'app_changed'};await checkCurrentConnection();assert($('copyConnectionRequest').disabled,'An app update invalidates the request');
- for(const state of ['expired','app_changed']){live={state};await checkCurrentConnection();assert($('copyConnectionRequest').disabled,'Invalidated requests cannot be reused');}
+ live={state:'app_changed'};await checkCurrentConnection();assert(!$('copyConnectionRequest') && $('liveConnectionState').textContent===connectionMessage('app_changed'),'An app update invalidates the request; the status line says why instead of a dead button');
+ for(const state of ['expired','app_changed']){live={state};await checkCurrentConnection();assert(!$('copyConnectionRequest'),'Invalidated requests cannot be reused');}
  S.lang='en';await startConnectionDiagnostic('app');assert($('insp').textContent.includes('Connection diagnostics'),'English heading');
  assert(!/[가-힣]/.test($('insp').textContent),'English pane has no untranslated Korean');
  for(const state of Object.keys(connectionMessages))assert(!/[가-힣]/.test(connectionMessage(state)),'Translated status '+state);
@@ -199,10 +199,13 @@ Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{windo
  waitNext=true;const first=startConnectionDiagnostic('detail');const oldFinish=finishNext;
  waitNext=false;await startConnectionDiagnostic('maps');oldFinish();await first;
  assert(S.connectionDiagnostic.feature==='maps','Latest feature wins');
+ waitNext=true;const checking=startConnectionDiagnostic('detail');
+ assert(!$('bundledConnectionState') && !$('registeredConnectionState') && $('insp').querySelector('.skeleton') && $('runConnectionDiagnostic').getAttribute('aria-busy')==='true','While diagnosing, the app and registration rows do not say they could not be read');
+ finishNext();await checking;
  waitNext=true;const closing=startConnectionDiagnostic('detail');S.agentPurpose='setup';S.agentPrompt='Other pane';$('insp').innerHTML='Other pane';finishNext();await closing;
  assert($('insp').textContent==='Other pane','Late diagnostics do not reopen a closed pane');
  S.agentPurpose='connection';S.agentPrompt='connection';S.connectionDiagnostic={feature:'detail',fresh_server:{state:'missing_runtime'},connection:{state:'not_verified'}};renderConnectionDiagnostic();
- assert($('copyConnectionRequest').disabled,'Broken runtime is not offered as a repair target');
+ assert(!$('copyConnectionRequest'),'Broken runtime is not offered as a repair target');
  assert(S.changes===changes&&S.chi===3&&JSON.stringify(S.settings)===settings,'Diagnostics preserve changes, selection and comparison settings');
  assert(calls.every(c=>['connection_diagnose','connection_status'].includes(c.command)),'No refresh, install or config write');
  document.body.dataset.connectionTest='passed';

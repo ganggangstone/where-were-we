@@ -11,6 +11,8 @@ NODE = shutil.which('node')
 UI = (ROOT / 'ui/index.html').read_text()
 RELOAD = UI[UI.index('async function reloadAnalysisOnly('):UI.index('// Manual, automatic and MCP reads')]
 TARGETS = UI[UI.index('// Steps targets are'):UI.index('function analysisCalls(')]
+# The shared notice, plain-reason table, busy and placeholder parts the panel draws with (index.html, unchanged).
+SHARED = UI[UI.index('function errorDetails(raw)'):UI.index('// 빈 상태 한 모양')]
 HARNESS = r'''
 const assert = (value, message) => { if (!value) throw Error(message); };
 const calls = [], elements = {}, timers = new Map(), listeners = {};
@@ -37,9 +39,12 @@ const $ = id => elements[id] || null;
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const PLAN_NAMES = {analysis:'상세 지도',system:'서비스 전체 보기'};
 const connectionDisplayName = id => 'Repository '+id;
-const errorReason = raw => String(raw).trim();
 let statusLine='';const setStatus=text=>{statusLine=text;};const tr=text=>text;  // index.html cleans the raw line; here only its placement matters
 const analysisButtonText = () => AnalysisRun.stateLabel();
+// The confirm dialog (index.html confirmAction) answers here: confirmAnswer true is 「분석 취소」, false is 「계속 분석」.
+let confirmAnswer = true; const confirms = [];
+const confirmAction = async options => { confirms.push(options); return confirmAnswer; };
+const refreshAttr = () => 'data-refresh=""';
 elements.insp.querySelectorAll=selector=>{
  const unit=/^\[data-(unit-[a-z]+)\]$/.exec(selector);
  if(unit){
@@ -54,7 +59,7 @@ elements.insp.querySelectorAll=selector=>{
  const hits=[...elements.insp.innerHTML.matchAll(/data-overview-feature="([^"]+)"/g)];
  globalThis.featureButtons=hits.map(hit=>({dataset:{overviewFeature:hit[1].replaceAll('&quot;','"')}}));return featureButtons;
 };
-function renderAgentPrompt(){elements.insp.innerHTML=AnalysisRun.html()+AnalysisRun.boardHtml();AnalysisRun.bind();}
+function renderAgentPrompt(){const board=AnalysisRun.boardHtml();elements.insp.innerHTML=AnalysisRun.blockingOutsideBoard()+AnalysisRun.html()+board;AnalysisRun.bind();}
 function render(){AnalysisRun.syncScope();if(S.agentPrompt!=null && S.agentPurpose==='analysis')renderAgentPrompt();}
 const account = {auth_method:'claude.ai',email:'fictional@example.invalid',subscription_type:'pro'};
 const available = {providers:[{provider:'claude',available:true,authenticated:true,account}]};
@@ -82,7 +87,7 @@ const count = name=>calls.filter(c=>c.command===name).length;
 @unittest.skipUnless(NODE, 'Node is required for fake native UI checks')
 class AnalysisRunUI(unittest.TestCase):
     def check_js(self, checks):
-        source = HARNESS + '\n' + RELOAD + '\n' + TARGETS + '\n' + (ROOT / 'ui/analysis-run.js').read_text()
+        source = HARNESS + '\n' + SHARED + '\n' + RELOAD + '\n' + TARGETS + '\n' + (ROOT / 'ui/analysis-run.js').read_text()
         runner = f'''const vm=require('vm');const context=vm.createContext({{}});
 vm.runInContext({json.dumps(source)},context);
 Promise.resolve(vm.runInContext({json.dumps('(async()=>{'+checks+'})()')},context)).catch(e=>{{console.error(e.stack);process.exitCode=1;}});'''
@@ -183,8 +188,11 @@ assert(read && read.args.resource==='route:/orders' && $('insp').innerHTML.inclu
 const before=calls.length;
 unitHandles['unit-open'].find(b=>b.dataset.unitOpen==='1').onclick();await flush();
 assert(calls.length===before,'A unit still being prepared reads nothing');
-await $('cancelFullAnalysis').onclick();await flush();
-assert(count('analysis_run_cancel')===1,'Cancel reaches the backend');
+confirmAnswer=false;await $('cancelFullAnalysis').onclick();await flush();
+assert(confirms.length===1 && confirms[0].keep==='Keep analyzing' && confirms[0].go==='Cancel analysis' && count('analysis_run_cancel')===0,'Keep analyzing in the confirm dialog sends no cancel');
+assert(confirms[0].lines.includes("The 1 Claude requests already used can't be undone.") && confirms[0].lines.includes('Saved results stay.'),'The confirm names the requests already used and that saved results stay');
+confirmAnswer=true;await $('cancelFullAnalysis').onclick();await flush();
+assert(confirms.length===2 && count('analysis_run_cancel')===1,'Cancel analysis in the confirm dialog reaches the backend');
 """)
 
     LOCAL_BOARD = r"""
@@ -262,7 +270,37 @@ assert(count('analysis_run_start')===0 && statusLine==='최신 결과','A curren
 S.analysisChoice={task:'briefing_request'};status=runRecord('failed',{intent:{task:'briefing',targets:[]},tasks:[],current_task:null,
  error:{code:'analysis_blocked',message:'Some analysis is blocked: This project is already being updated; try again after it finishes'}});
 await open();await AnalysisRun.check();await flush();
-assert($('insp').innerHTML.includes('Could not start the analysis. This project is already being updated'),'The blocked reason is in the panel: '+$('insp').innerHTML);
+const html=$('insp').innerHTML;
+assert(html.includes('Could not start the analysis.') && html.includes('Another refresh or analysis is using this service. Press Analyze again when it finishes.'),'The blocked reason is in the panel in plain words: '+html);
+assert(html.indexOf('This project is already being updated')>html.indexOf('<details'),'The English backend reason stays in Error details only');
+""")
+
+    def test_a_start_refused_with_the_backend_stderr_string_is_plain_and_on_top_of_the_board(self):
+        # Tauri rejects with the backend's stderr: a plain string holding {"error":{...}} on its last line.
+        self.check_js(self.BOARD + r"""
+serve();status=null;await open();await AnalysisRun.check();await flush();
+native=(command,args)=>{if(command==='analysis_run_start')return Promise.reject('{"error":{"code":"analysis_blocked","message":"Some analysis is blocked: project.locked"}}\n');if(command==='analysis_run_status'&&args.view==='units')return unitBoard();};
+await $('startFullAnalysis').onclick();await flush();
+const html=$('insp').innerHTML,notice=html.indexOf('Could not start the analysis.');
+assert(notice>0 && html.includes('Another refresh or analysis is using this service. Press Analyze again when it finishes.'),'The refusal is said in plain words: '+html);
+assert(!html.includes('{&quot;error') && !html.includes('{"error'),'No raw JSON in the panel');
+assert(notice>html.indexOf('id="startFullAnalysis"') && notice<html.indexOf('data-read-scope'),'The notice sits right under Analyze, not inside a collapsed section');
+native=(command,args)=>{if(command==='analysis_run_start')return Promise.reject('{"error":{"code":"analysis_blocked","message":"Some analysis is blocked: Review the saved AI structure proposal before analyzing this program."}}');if(command==='analysis_run_status'&&args.view==='units')return unitBoard();};
+await $('startFullAnalysis').onclick();await flush();
+assert($('viewBlockedProposal') && $('insp').innerHTML.includes('Review the AI proposal first in View AI proposal.'),'A proposal to review offers its button');
+S.lang='ko';AnalysisRun.syncScope();await open();await AnalysisRun.check();await flush();
+native=(command,args)=>{if(command==='analysis_run_start')return Promise.reject('{"error":{"code":"analysis_blocked","message":"Some analysis is blocked: something new"}}');if(command==='analysis_run_status'&&args.view==='units')return unitBoard();};
+await $('startFullAnalysis').onclick();await flush();
+const ko=$('insp').innerHTML;
+assert(ko.includes('분석을 시작하지 못했다.') && ko.includes('「오류 내용」에서 이유를 볼 수 있다.') && ko.indexOf('something new')>ko.indexOf('<details'),'An unknown reason points to Error details in Korean and keeps the English there only');
+""")
+
+    def test_the_header_count_is_the_panel_request_count(self):
+        self.check_js(self.BOARD + r"""
+serve();status=runRecord('running',{intent:{task:'full',targets:[]},unit_board:unitBoard({announced:{total:6},used:{labeling:2,structure:1}})});
+await open();await AnalysisRun.check();await flush();
+assert(AnalysisRun.shortState()==='3/6' && $('insp').innerHTML.includes('AI calls 3/6'),'Header and panel count the same requests: '+AnalysisRun.shortState());
+assert(AnalysisRun.running(),'A running analysis is reported for the header spinner');
 """)
 
     def test_a_completed_run_with_unread_parts_says_so(self):
@@ -343,7 +381,7 @@ const intent=calls.find(c=>c.command==='analysis_run_start').args.scope.intent;
 assert(JSON.stringify(intent.only)===JSON.stringify([{repository:'service',target:'route:/c'}]),'Explain targets the clicked unit '+JSON.stringify(intent.only));
 status=runRecord('running',{intent,unit_board:localBoard()});await AnalysisRun.check();await flush();
 let html=$('insp').innerHTML;
-assert(/data-unit-card="[0-9]+">[^]*?aria-expanded="true"[^]*?role="status">Analyzing</.test(html) && !/data-unit-explain/.test(html),'The open card shows its run state and no button');
+assert(/data-unit-card="[0-9]+">[^]*?aria-expanded="true"[^]*?role="status"><span class="spin" aria-hidden="true"><\/span> Analyzing</.test(html) && !/data-unit-explain/.test(html),'The open card shows its run state and no button');
 const saved=localBoard();saved.repositories[0].units.find(u=>u[0]==='route:/c')[4]='saved';
 native=(command,args)=>command==='analysis_run_status'&&args.view==='units'?saved:command==='analysis_run_status'&&args.view==='unit'?{repository:'service',commit:'abcd1234ef',configuration:'pin',resource:'/c',files:['c.py'],items:[{name:'Make',description:'Makes',file:'c.py',line:1,quote:'def c'}],format:'overview-v1'}:undefined;
 status=runRecord('completed',{intent,unit_board:saved});await AnalysisRun.check();await flush();await flush();
@@ -432,10 +470,11 @@ status=null;await open();await AnalysisRun.check();await flush();
 assert(!$('insp').innerHTML.includes('unit-board'),'A response that is not a board renders nothing');
 native=(command,args)=>{if(command==='analysis_run_status'&&args.view==='units')throw Error('Refresh the local structure before analyzing every unit');};
 S.loadToken++;AnalysisRun.syncScope();await open();await AnalysisRun.check();await flush();
-assert($('insp').innerHTML.includes('Refresh to find files that work together.') && $('insp').innerHTML.includes('Refresh') && !$('startFullAnalysis'),'No start before the structure exists');
-assert($('refreshForUnits') && $('insp').innerHTML.includes('Refresh and calculate units'),'A plain refresh action is offered');
-let refreshed=0;elements.refresh={click(){refreshed++;}};
-AnalysisRun.bind();$('refreshForUnits').onclick();assert(refreshed===1,'The action presses the normal refresh');
+assert($('insp').innerHTML.includes('The code changed, so the list to analyze must be rebuilt.') && !$('startFullAnalysis'),'No start before the structure exists');
+assert($('refreshForUnits') && /id="refreshForUnits"[^>]*data-refresh=""/.test($('insp').innerHTML) && $('insp').innerHTML.includes('\u21bb Refresh'),'The refresh action is the shared data-refresh button (index.html starts the one refresh)');
+native=(command,args)=>{if(command==='analysis_run_status'&&args.view==='units')throw Error('Permission denied (fictional)');};
+S.loadToken++;AnalysisRun.syncScope();await open();await AnalysisRun.check();await flush();
+assert($('insp').innerHTML.includes("Couldn't load the list to analyze.") && $('reloadUnitBoard') && !$('refreshForUnits'),'Another reason is a failed read with Load again');
 assert(!calls.some(c=>['analysis_run_start','analysis_request'].includes(c.command)),'Refreshing never starts AI work');
 """)
 
@@ -443,10 +482,10 @@ assert(!calls.some(c=>['analysis_run_start','analysis_request'].includes(c.comma
         self.check_js(self.BOARD + r"""
 status={...runRecord('running'),intent:{task:'full',targets:[]},repository:'',board_error:{type:'ValueError',message:'Refresh the local structure before analyzing every unit'}};
 await open();await AnalysisRun.check();await flush();
-assert($('insp').innerHTML.includes("Couldn't load this run's unit board. Refresh the local structure before analyzing every unit"),'The missing board names its reason');
-assert($('insp').innerHTML.split("Couldn't load this run's unit board").length===2,'One line');
+assert($('insp').innerHTML.includes('The code changed, so the list to analyze must be rebuilt.') && $('refreshForUnits'),'The missing board names its reason and the step');
+assert($('insp').innerHTML.split('The code changed').length===2,'One notice');
 S.lang='ko';status.lang=S.lang;AnalysisRun.syncScope();await AnalysisRun.check();await flush();
-assert($('insp').innerHTML.includes('이번 분석의 단위 보드를 읽지 못했다. Refresh the local structure'),'Korean wording');
+assert($('insp').innerHTML.includes('코드가 바뀌어 분석할 목록을 다시 만들어야 한다.') && !$('insp').innerHTML.includes('Refresh the local structure'),'Korean wording without the English reason');
 """)
 
     def test_board_loads_on_first_open_before_the_account_answers_and_when_the_window_shows(self):
@@ -720,7 +759,7 @@ assert(count('analysis_run_retry')===0,'Recovery cannot automatically retry');
 await $('retryAppAnalysis').onclick();await flush();
 assert(count('analysis_run_retry')===1,'Retry is explicit');
 assert(calls.find(c=>c.command==='analysis_run_retry').args.expectedAccount.email===account.email,'Retry pins visible account');
-await $('cancelAppAnalysis').onclick();await flush();assert(AnalysisRun.stateLabel()==='Cancelled','Cancel state is shown');
+await $('cancelAppAnalysis').onclick();await flush();assert(confirms.length===1 && AnalysisRun.stateLabel()==='Cancelled','Cancel goes through the confirm dialog and its state is shown');
 assert([...timers.values()].every(t=>t.ms>=4000),'Cancelled run stops polling; only the slow check for a run started elsewhere stays');
 provider={providers:[{provider:'claude',available:true,authenticated:true,account:{...account,email:'new@example.invalid'}}]};
 AnalysisRun.checkAccount();await flush();

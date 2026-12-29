@@ -80,7 +80,7 @@ try{
   editProject(true);assert(!visibleText($('project-dialog')).includes(tr('한 서비스에 화면, 서버, 작업 프로그램을 함께 연결할 수 있다.')),'Repeated project tutorial is collapsed');assert($('saveProject')&&$('addRepository'),'Registration actions remain available');$('project-dialog').close();
   S.agentPurpose='connection';S.connectionDiagnostic={feature:'detail',challenge:'synthetic',fresh_server:{state:'ready'},registration:{state:'not_inspected'},connection:{state:'not_verified'},app:{app_version:'test',python:'/synthetic/python3',server:'/synthetic/mcp_server.py'},handoff:'Synthetic repair'};
   renderConnectionDiagnostic();text=visibleText(pane);assert(!text.includes('/synthetic/mcp_server.py'),'Diagnostic paths are collapsed');assert(text.includes(connectionMessage('not_verified')),'Actual connection is not falsely verified');assert($('copyConnectionRequest')&&$('checkCurrentConnection'),'Recovery actions stay visible');
-  S.connectionDiagnostic.fresh_server.state='missing_runtime';renderConnectionDiagnostic();assert(visibleText(pane).includes(connectionMessage('missing_runtime')),'A broken app runtime remains visible');assert($('copyConnectionRequest').disabled,'Broken runtime is not offered as a repair target');
+  S.connectionDiagnostic.fresh_server.state='missing_runtime';renderConnectionDiagnostic();assert(visibleText(pane).includes(connectionMessage('missing_runtime')),'A broken app runtime remains visible');assert(!$('copyConnectionRequest'),'Broken runtime is not offered as a repair target');
  }
  assert(S.changes===changes&&S.chi===3&&JSON.stringify(S.settings)===settings,'Presentation keeps change history, selected comparison and settings');
  document.body.dataset.clarity='passed';

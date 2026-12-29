@@ -8,7 +8,7 @@ let guideMemory=null;
 // localStorage, then sessionStorage, then this page only: a skip must hold even when storage is blocked.
 function guideMarker(){for(const store of ['localStorage','sessionStorage'])try{const v=window[store].getItem(GUIDE_KEY);if(v)return v;}catch{}return guideMemory;}
 function rememberGuide(value){guideMemory=value;for(const store of ['localStorage','sessionStorage'])try{window[store].setItem(GUIDE_KEY,value);return;}catch{}}
-const guideConnection={prefix:'guide-',compact:true,context:()=>G.run+'|'+S.lang,host:()=>$('guideConnection'),after:()=>{const next=$('guideLater'),rail=$('guide').querySelector('.guide-rail li:nth-child(2)');if(next)next.className='btn '+(guideVerified()?'primary':'plain');if(rail&&guideVerified()&&!rail.querySelector('.dot'))rail.insertAdjacentHTML('afterbegin','<span class="dot ok"></span>');},get report(){return G.connection;},set report(value){G.connection=value;},active:()=>$('guide').open&&G.step===1&&!!$('guideConnection'),get token(){return G.token;},set token(value){G.token=value;}};
+const guideConnection={prefix:'guide-',compact:true,context:()=>G.run+'|'+S.lang,host:()=>$('guideConnection'),after:()=>{const next=$('guideLater'),rail=$('guide').querySelector('.guide-rail li:nth-child(2)');if(next)next.className='btn '+(guideVerified()?'primary':'plain');if(rail&&guideVerified()&&!rail.querySelector('.chip'))rail.insertAdjacentHTML('beforeend',` <span class="chip ok">${tr('완료')}</span>`);},get report(){return G.connection;},set report(value){G.connection=value;},active:()=>$('guide').open&&G.step===1&&!!$('guideConnection'),get token(){return G.token;},set token(value){G.token=value;}};
 function guideVerified(){return G.connection?.connection?.state==='verified';}
 function guideHasMap(){
   if(!M())return false;
@@ -66,7 +66,8 @@ function guideBody(){
     <div class="ctl">${S.project?`<button class="btn primary" id="guideNext">${tr('다음')}</button>`:`<button class="btn primary" id="guideToAgent">${tr('AI에게 맡기기')}</button>`}${guideManual()}</div>`;
   if(G.step===1)return `<h2 id="guideTitle" tabindex="-1">${tr('작업하던 AI에 연결 맡기기')}</h2>
     <p class="s">${tr('첫 분석은 연결한 AI의 요금과 사용 한도를 따른다.')} ${tr('확인한 뒤에 분석 시작')}</p>
-    <div class="ctl"><button class="btn ${G.connection?'quiet':'primary'}" id="guideCopySetup">${tr('AI에 보낼 글 복사')}</button><span id="guideCopyState" role="status">${G.copied?tr('복사했다. 작업하던 AI 채팅에 붙여 넣으면 보낼 수 있다.'):''}</span></div>
+    ${G.setupError?.run===G.run?noticeHtml({title:tr('AI에 보낼 글을 만들지 못했다.'),line:tr('「AI에 보낼 글 복사」를 다시 누르면 다시 만든다.'),raw:G.setupError.raw}):''}
+    <div class="ctl"><button class="btn ${G.connection?'quiet':'primary'}" id="guideCopySetup" ${busyAttr(G.making===G.run)}>${tr('AI에 보낼 글 복사')}</button><span id="guideCopyState" role="status">${G.copied?tr('복사했다. 작업하던 AI 채팅에 붙여 넣으면 보낼 수 있다.'):''}</span></div>
     ${G.setup?helpDetails(`<pre class="prompt mono">${esc(G.setup.text)}</pre>`,'연결 안내 보기'):''}
     <div class="ctl">${guideManual()}</div>
     ${G.connection?'':`<div class="ctl"><button class="btn" id="guideDiagnose">${tr('연결 진단')}</button></div>`}<div id="guideConnection"></div>
@@ -75,16 +76,18 @@ function guideBody(){
 }
 function guideAnalysisBody(m){
   const a=guideAnalysisState(),done=a.state==='done';
-  const status=!S.project?tr('서비스 연결 필요'):!m?tr('아직 지도가 없다.'):`<span class="dot ${done?'ok':''}"></span>${tr(GUIDE_ANALYSIS_TEXT[a.state])}`;
+  const status=!S.project?tr('서비스 연결 필요'):!m?tr('아직 지도가 없다.'):`${tr(GUIDE_ANALYSIS_TEXT[a.state])}${done?` <span class="chip ok">${tr('완료')}</span>`:''}`;
   const codes=m && a.codes.length?`<ul>${a.codes.map(c=>`<li data-guide-code><b>${esc(c.name)}</b> · ${tr(GUIDE_CODE_ANALYSIS[c.state])}</li>`).join('')}</ul>`:'';
   const plan=a.state==='remaining'?planSummary({remaining:a.plan.tasks,tasks:[],blocked:a.plan.blocked}):'';
-  const error=G.readError?`<p role="alert" class="s error">${tr('저장한 결과를 읽지 못했다.')}</p>`:!m && S.project && $('notices').querySelector('.notice.fail')?`<p role="alert" class="s error">${esc($('notices').querySelector('.notice.fail .notice-body').textContent)}</p>`:'';
+  // 실패는 이 단계 맨 위 상자로. 지도를 만들지 못한 이유는 머리글 아래 상자와 같은 글을 쓴다(원문은 그 상자의 「오류 내용」).
+  const failed=!m && S.project && $('notices').querySelector('.notice.fail .notice-body');
+  const error=G.readError?noticeHtml({title:tr('저장한 결과를 읽지 못했다.'),line:tr('「결과 확인」을 다시 누르면 다시 읽는다.')}):failed?noticeHtml({title:failed.textContent}):'';
   const buttons=!S.project?`<button class="btn primary" id="guideToProject">${tr('AI에게 맡기기')}</button>`
-    :!m?`<button class="btn primary" id="guideRefresh" ${$('refresh').disabled?'disabled':''}>${tr('↻ 지도 만들기')}</button>`
+    :!m?`<button class="btn primary" id="guideRefresh" ${S.refreshing?busyAttr(true):$('refresh').disabled?'disabled':''}>${tr('↻ 지도 만들기')}</button>`
     :done?`<button class="btn primary" id="guideFinish">${tr('분석 결과 보기')}</button>`
-    :`<button class="btn primary" id="guideReadNow" ${G.reading?'disabled':''}>${tr('결과 확인')}</button><button class="btn quiet" id="guideAnalysis">${tr(['missing','language','stale'].includes(a.state)?'AI에 분석 맡기기':'남은 분석을 AI에 맡기기')}</button>`;
-  return `<h2 id="guideTitle" tabindex="-1">${tr('첫 분석')}</h2>
-    <p role="status" id="guideMapState">${status}</p>${codes}${plan}${error}
+    :`<button class="btn primary" id="guideReadNow" ${busyAttr(G.reading)}>${tr('결과 확인')}</button><button class="btn quiet" id="guideAnalysis">${tr(['missing','language','stale'].includes(a.state)?'AI에 분석 맡기기':'남은 분석을 AI에 맡기기')}</button>`;
+  return `<h2 id="guideTitle" tabindex="-1">${tr('첫 분석')}</h2>${error}
+    <p role="status" id="guideMapState">${status}</p>${codes}${plan}
     <div class="ctl">${buttons}</div>`;
 }
 // A service that is already shown is edited in place; only an empty workspace starts a new one.
@@ -98,7 +101,7 @@ function guideCodeLine(r){
 function renderGuide(){
   const box=$('guide'),focused=box.contains(document.activeElement)?document.activeElement.id:'',body=guideBody();
   const done=[false,guideVerified(),!!S.project,guideAnalysisState().state==='done'];
-  box.innerHTML=`<div class="guide-frame"><nav class="guide-rail" aria-label="${tr('시작 안내')}"><ol>${GUIDE_STEPS.map((name,i)=>`<li ${i===G.step?'aria-current="step"':''} class="${i===G.step?'on':''}">${done[i]?'<span class="dot ok"></span>':''}${i+1}. ${tr(name)}</li>`).join('')}</ol>
+  box.innerHTML=`<div class="guide-frame"><nav class="guide-rail" aria-label="${tr('시작 안내')}"><ol>${GUIDE_STEPS.map((name,i)=>`<li ${i===G.step?'aria-current="step"':''} class="${i===G.step?'on':''}">${i+1}. ${tr(name)}${done[i]?` <span class="chip ok">${tr('완료')}</span>`:''}</li>`).join('')}</ol>
     <div class="seg light" role="group" aria-label="언어 / Language">${['ko','en'].map(lang=>`<button data-guide-lang="${lang}" lang="${lang}" aria-pressed="${S.lang===lang}" class="${S.lang===lang?'on':''}">${lang==='ko'?'한국어':'English'}</button>`).join('')}</div></nav>
     <section class="guide-step" aria-labelledby="guideTitle">${body}
     <div class="ctl guide-nav">${G.step?`<button class="btn quiet" id="guideBack">${tr('이전')}</button>`:''}<span class="spacer"></span>${G.step&&G.step<GUIDE_STEPS.length-1&&!body.includes('id="guideNext"')?`<button class="btn plain" id="guideLater">${tr('다음')}</button>`:''}<button class="btn plain" id="guideSkip">${tr('안내 닫기')}</button></div></section></div>`;
@@ -125,13 +128,15 @@ async function guideCopySetup(){
   // The prompt follows the current language; an earlier copy stays marked as copied.
   // A late answer or failure after closing, moving to another step or switching language is dropped.
   const run=G.run,lang=S.lang,current=()=>run===G.run&&lang===S.lang&&$('guide').open;
+  G.setupError=null;
   try{
-    if(G.setup?.lang!==lang){const text=await invoke('setup_prompt',{lang,onboarding:true});if(!current())return;G.setup={lang,text};}
+    // 글을 만드는 동안 이 단추가 바쁨을 보인다. 단계·언어가 바뀌면(run) 표시도 사라진다.
+    if(G.setup?.lang!==lang){G.making=run;renderGuide();let text;try{text=await invoke('setup_prompt',{lang,onboarding:true});}finally{if(G.making===run){G.making=null;if(!current()&&$('guide').open)renderGuide();}}if(!current())return;G.setup={lang,text};}
     await navigator.clipboard.writeText(G.setup.text);if(!current())return;G.copied=true;G.await={lang,base:S.project,project:S.project,branch:S.branch,bound:false};
-  }catch{
+  }catch(error){
     // Manual copy is only offered when the instructions were actually created and can be opened below.
-    if(!current())return;const made=G.setup?.lang===lang;if(!made)G.setup=null;renderGuide();
-    $('guideCopyState').textContent=tr(made?'복사하지 못했다. 안내를 열면 직접 복사할 수 있다.':'안내를 만들지 못했다. 다시 연결해야 한다.');return;}
+    if(!current())return;const made=G.setup?.lang===lang;if(!made){G.setup=null;G.setupError={run,raw:String(error)};}renderGuide();
+    if(made)$('guideCopyState').textContent=tr('복사하지 못했다. 안내를 열면 직접 복사할 수 있다.');return;}
   renderGuide();
 }
 // Saved results are read, never produced: only while the request this run copied is awaited, on returning to the app or on a slow poll,

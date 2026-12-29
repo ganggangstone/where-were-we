@@ -30,9 +30,9 @@ async function startConnectionDiagnostic(feature='detail',place=inspectorConnect
   const report=JSON.parse(await invoke('connection_diagnose',{feature,lang:S.lang}));
   if(token!==place.token)return;
   place.report={...report,feature,busy:false}; // kept even when hidden, so coming back is not stuck busy
- }catch{
+ }catch(error){
   if(token!==place.token)return;
-  place.report={feature,busy:false,error:true};
+  place.report={feature,busy:false,error:true,raw:String(error)};
  }
  if(place.active())renderConnectionDiagnostic(place);
 }
@@ -58,7 +58,7 @@ function renderConnectionDiagnostic(place=inspectorConnection){
  host.innerHTML=prefix?connectionHtml(report,fresh,actual,registration,valid,verified,missing,place).replaceAll(' id="',' id="'+prefix):connectionHtml(report,fresh,actual,registration,valid,verified,missing,place);
  $('connectionFeature').onchange=e=>startConnectionDiagnostic(e.target.value,place);
  if($('backToMap'))$('backToMap').onclick=()=>{S.agentPrompt=null;S.agentPurpose=null;render();};
- $('runConnectionDiagnostic').onclick=()=>startConnectionDiagnostic(report.feature,place);
+ if($('runConnectionDiagnostic'))$('runConnectionDiagnostic').onclick=()=>startConnectionDiagnostic(report.feature,place);
  if($('checkCurrentConnection'))$('checkCurrentConnection').onclick=()=>checkCurrentConnection(place);
  place.after?.();
  if($('copyConnectionRequest'))$('copyConnectionRequest').onclick=async()=>{
@@ -73,17 +73,22 @@ function renderConnectionDiagnostic(place=inspectorConnection){
 function connectionHtml(report,fresh,actual,registration,valid,verified,missing,place){
  // The actual live state comes first; "not checked" is never shown as disconnected.
  // A valid repair request is the main action until it is copied, then checking the connection is.
+ // While checking or after a failed check only that sentence shows: the app and registration rows would say "couldn't read" for a check not yet done.
  const copyFirst=valid&&!verified&&!report.copied,checkFirst=!verified&&!!report.copied;
+ const rerun=`<button class="btn" id="runConnectionDiagnostic" ${busyAttr(!!report.busy)}>${tr(report.busy?'확인 중…':'다시 진단')}</button>`;
+ const state=report.busy?`<p role="status">${tr('앱이 AI와 연결할 수 있는지 확인하는 중…')}</p>`
+  :report.error?noticeHtml({title:tr('연결을 확인하지 못했다.'),line:plainReason(report.raw),raw:report.raw||'',actions:[{id:'runConnectionDiagnostic',label:tr('다시 진단')}]})
+  :`<p id="liveConnectionState" role="status">${connectionMessage(actual.state)}</p>
+ ${missing.length?noticeHtml({title:tr('AI 연결에 필요한 도구가 빠졌다.')}):''}
+ ${report.checkError?noticeHtml({title:tr('연결 확인 결과를 읽지 못했다.'),line:tr('「연결됐는지 확인」을 다시 누르면 다시 읽는다.')}):''}`;
  return `${place.compact?'':`<h2>${tr('연결 진단')}</h2>`}
- ${report.busy?`<p role="status">${tr('앱이 AI와 연결할 수 있는지 확인하는 중…')}</p>`:report.error?`<p role="alert">${tr('연결을 확인하지 못했다. 연결 진단 재시도 필요.')}</p>`:`<p id="liveConnectionState" role="status">${connectionMessage(actual.state)}</p>
- ${missing.length?`<p role="alert">${tr('AI 연결에 필요한 도구가 빠졌다.')}</p>`:''}`}
+ ${state}
  <div class="section-heading"><label>${tr('확인한 기능')} <select id="connectionFeature">${Object.entries(connectionFeatures).map(([key,label])=>`<option value="${key}" ${key===report.feature?'selected':''}>${tr(label)}</option>`).join('')}</select></label>
- <button class="btn" id="runConnectionDiagnostic" ${report.busy?'disabled':''}>${tr(report.busy?'확인 중…':'다시 진단')}</button></div>
- ${metaList([['앱 실행',`<span id="bundledConnectionState" role="${fresh.state==='ready'?'status':'alert'}">${connectionMessage(fresh.state)}</span>`],['등록 경로',`<span id="registeredConnectionState" role="${['not_inspected','matches_app'].includes(registration.state)?'status':'alert'}">${connectionMessage(registration.state)}</span>`]])}
- ${helpDetails(`${missing.length?metaList([['빠진 도구',`<span class="mono">${esc(missing.join(', '))}</span>`]]):''}${report.app?`${metaList([['앱 버전',esc(report.app.app_version||tr('확인할 수 없음'))]])}<pre class="prompt mono">${esc(report.app.python)}\n${esc(report.app.server)}</pre>`:''}${registration.server?`<pre class="prompt mono">${esc(registration.command)}\n${esc(registration.server)}</pre>`:''}`,'진단 상세')}
+ ${report.error?'':rerun}</div>
+ ${report.busy?skeletonHtml('rows'):report.error?'':metaList([['앱 실행',`<span id="bundledConnectionState" role="${fresh.state==='ready'?'status':'alert'}">${connectionMessage(fresh.state)}</span>`],['등록 경로',`<span id="registeredConnectionState" role="${['not_inspected','matches_app'].includes(registration.state)?'status':'alert'}">${connectionMessage(registration.state)}</span>`]])}
+ ${report.busy||report.error?'':helpDetails(`${missing.length?metaList([['빠진 도구',`<span class="mono">${esc(missing.join(', '))}</span>`]]):''}${report.app?`${metaList([['앱 버전',esc(report.app.app_version||tr('확인할 수 없음'))]])}<pre class="prompt mono">${esc(report.app.python)}\n${esc(report.app.server)}</pre>`:''}${registration.server?`<pre class="prompt mono">${esc(registration.command)}\n${esc(registration.server)}</pre>`:''}`,'진단 상세')}
  ${!report.busy&&!report.error&&valid?`<details><summary>${tr('요청 내용 보기')}</summary><pre class="prompt mono">${esc(report.handoff)}</pre></details>`:''}
  ${report.busy||report.error?'':`${verified&&place===inspectorConnection?`<div class="ctl"><button class="btn primary" id="backToMap">${tr('지도로 돌아가기')}</button></div>`:''}
- <div class="ctl"><button class="btn ${copyFirst?'primary':'quiet'}" id="copyConnectionRequest" ${valid?'':'disabled'}>${tr('AI에 보낼 연결 수정 글 복사')}</button><button class="btn ${checkFirst?'primary':''}" id="checkCurrentConnection" ${report.challenge&&!report.checking?'':'disabled'}>${tr(report.checking?'확인 중…':'연결됐는지 확인')}</button></div>
- <p id="connectionCopyStatus" role="status">${report.copied?tr('복사했다. 작업하던 AI 채팅에 붙여 넣으면 보낼 수 있다.'):''}</p>
- ${report.checkError?`<p role="alert">${tr('연결 확인 결과를 읽지 못했다. 연결 진단 재시도 필요.')}</p>`:''}`}`;
+ ${valid||report.challenge?`<div class="ctl">${valid?`<button class="btn ${copyFirst?'primary':'quiet'}" id="copyConnectionRequest">${tr('AI에 보낼 연결 수정 글 복사')}</button>`:''}${report.challenge?`<button class="btn ${checkFirst?'primary':''}" id="checkCurrentConnection" ${busyAttr(!!report.checking)}>${tr(report.checking?'확인 중…':'연결됐는지 확인')}</button>`:''}</div>`:''}
+ <p id="connectionCopyStatus" role="status">${report.copied?tr('복사했다. 작업하던 AI 채팅에 붙여 넣으면 보낼 수 있다.'):''}</p>`}`;
 }
