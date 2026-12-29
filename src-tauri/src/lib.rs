@@ -121,25 +121,25 @@ async fn read_configuration(app: tauri::AppHandle, project: String) -> Result<St
 
 #[tauri::command]
 async fn file_structure(app: tauri::AppHandle, project: String, repository: String, branch: String, commit: String, file: String) -> Result<String, String> {
-    py_blocking(app, "project.py", ["file-structure", &project, "--", &repository, &branch, &commit, &file].map(String::from).to_vec()).await
+    py_blocking(app, "project.py", ["file-structure", "--", &project, &repository, &branch, &commit, &file].map(String::from).to_vec()).await
 }
 
 #[tauri::command]
 async fn directory_structure(app: tauri::AppHandle, project: String, repository: String, branch: String, commit: String, directory: String, page: Option<u32>) -> Result<String, String> {
-    py_blocking(app, "project.py", ["directory-structure", &project, "--", &repository, &branch, &commit, &directory, &page.unwrap_or(1).to_string()].map(String::from).to_vec()).await
+    py_blocking(app, "project.py", ["directory-structure", "--", &project, &repository, &branch, &commit, &directory, &page.unwrap_or(1).to_string()].map(String::from).to_vec()).await
 }
 
 #[tauri::command]
 async fn save_project(app: tauri::AppHandle, project: String, configuration: String) -> Result<String, String> {
     blocking(move || {
-        run_py(&app, "project.py", &["configure", &project, &configuration])
+        run_py(&app, "project.py", &["configure", "--", &project, &configuration])
     }).await
 }
 
 #[tauri::command]
 async fn github_accounts(app: tauri::AppHandle, project: String, repository: String) -> Result<String, String> {
     blocking(move || {
-        run_py(&app,"project.py",&["github-accounts",&project,"--repository",&repository])
+        run_py(&app,"project.py",&["github-accounts","--repository",&repository,"--",&project])
     }).await
 }
 
@@ -151,7 +151,7 @@ async fn github_logins(app: tauri::AppHandle) -> Result<String, String> {
 #[tauri::command]
 async fn use_github_account(app: tauri::AppHandle, project: String, repository: String, account: String) -> Result<String, String> {
     blocking(move || {
-        run_py(&app,"project.py",&["github-account",&project,"--repository",&repository,&account])
+        run_py(&app,"project.py",&["github-account","--repository",&repository,"--",&project,&account])
     }).await
 }
 
@@ -178,7 +178,7 @@ fn task_request(app: &tauri::AppHandle, project: &str, branch: &str, lang: &str,
 /// 새로고침: project.py 가 저장소마다 fetch, 바뀐 브랜치의 지도 다시 뽑기, 수집, 달라진 것 기록을 한다. 로그를 돌려준다.
 #[tauri::command]
 async fn refresh(app: tauri::AppHandle, project: String, repository: Option<String>) -> Result<String, String> {
-    blocking(move || run_py(&app, "project.py", &["refresh", &project, "--repository", repo_arg(&repository)])).await
+    blocking(move || run_py(&app, "project.py", &["refresh", "--repository", repo_arg(&repository), "--", &project])).await
 }
 
 /// Prepare group naming for the connected MCP agent.

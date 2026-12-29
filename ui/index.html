@@ -175,7 +175,7 @@ const UI_EN = {
   '개 남음)': ' remaining)',
   '확인된 입력 없음': 'No inputs identified', '이 데이터를 쓰는 곳 보기': 'Show callers using this data', '확인된 데이터·외부 연결 없음': 'No data or external connections identified',
   ' 에는 이 서버 요청이 쓰는 파일의 다른 버전이 있다: ': ' contains a different version of files used by this request: ', '개 사본)': ' copies)',
-  '이 요청 뒤에 ': 'After this request: ', '이 이어서 하는 일': ' — follow-up jobs', ' (연결 관계는 추정)': ' (inferred connection)',
+  '이 서버 요청 뒤에 이어서 하는 일: ': 'Follow-up job after this server request: ', ' (연결 관계는 추정)': ' (inferred connection)',
   '시작: ': 'Triggered by: ', '이 일을 하는 버튼 ': 'Buttons for this action: ',
   '도 이 데이터를 직접 읽고 쓴다: ': ' also accesses this data directly: ',
   ' 을 누른다': ' is clicked', '화면이 「': 'The screen sends the “', '」 서버 요청을 보낸다': '” server request',
@@ -1583,7 +1583,7 @@ function detail(m, s, r) {
   // 아직 없거나 오래된 동작 과정은 같은 요청 버튼으로 다시 알아본다.
   if (r.key && (!f || flowStale(rt))) h += ui`<div class="ctl"><button class="btn quiet" data-mk="${esc(r.key)}">${f ? tr('다시 분석 요청') : tr('동작 과정 알아보기')}</button></div>`;
   const more = facts;
-  for (const { node, job, exact } of jobsOf(r.key)) h += ui`<div class="sect"><h4>이 서버 요청 뒤에 ${esc(node.name)}이 이어서 하는 일${exact ? '' : tr(' (연결 관계는 추정)')}</h4><div class="tw"><b class="strong">${esc(job.name)}</b> ${esc(job.what)}</div><div class="s">시작: ${esc(job.starts_when)}</div>${job.steps.map((st, i) => `<div class="step l${st.lane === '저장소' ? 2 : st.lane === '외부' ? 3 : 1}"><span class="n">${i + 1}</span><div class="grow"><div class="tx">${esc(st.text)}</div><div class="s">${zed(m, st.file, st.line)}</div></div></div>`).join('')}</div>`;
+  for (const { node, job, exact } of jobsOf(r.key)) h += ui`<div class="sect"><h4>이 서버 요청 뒤에 이어서 하는 일: ${esc(node.name)}${exact ? '' : tr(' (연결 관계는 추정)')}</h4><div class="tw"><b class="strong">${esc(job.name)}</b> ${esc(job.what)}</div><div class="s">시작: ${esc(job.starts_when)}</div>${job.steps.map((st, i) => `<div class="step l${st.lane === '저장소' ? 2 : st.lane === '외부' ? 3 : 1}"><span class="n">${i + 1}</span><div class="grow"><div class="tx">${esc(st.text)}</div><div class="s">${zed(m, st.file, st.line)}</div></div></div>`).join('')}</div>`;
   // 입력·데이터 이름, 다른 프로그램 안내와 연결된 저장소는 「자세한 목록」 하나에 접는다.
   h += ui`<details class="detail-more"><summary>자세한 목록</summary>${more}<h4>연결된 저장소</h4><div class="kv mono">${esc(rt.method)} ${esc(rt.path)}</div><div class="kv">화면 쪽 ${zed(m, r.fn.file, r.call.line)} · 서버 쪽 ${zed(m, rt.file, rt.line)} <span class="mono">${esc(rt.function)}</span></div>
     <div class="kv">${(rt.tests || []).length ? ui`테스트 연결 ${rt.tests.length}개: <span class="mono">${rt.tests.map(t => esc(t.split('/').pop())).join(', ')}</span>` : ui`<b>테스트 코드가 안 보인다면?</b> AI에 글을 보내면 이 서버 요청을 쓰는 테스트를 찾을 수 있다. <button class="btn quiet" data-repository="${esc(rt.repository || '')}" data-tp="${esc(rt.method + ' ' + rt.path + ' (' + rt.file + '::' + rt.function + ')')}">AI에 보낼 테스트 찾기 글 복사</button><span id="tpDone"></span>`}</div></details>
